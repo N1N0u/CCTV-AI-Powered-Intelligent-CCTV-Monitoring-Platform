@@ -133,7 +133,7 @@ Automation · System Architecture · Testing (58 backend tests) · Docker & CI
 ## 📚 Documentation & Learning Material
 
 - [Visual explainer](learning/cctv2-explained.html) — architecture and lessons with diagrams
-- [Technical reference (HTML)](reference/cctv2-technical-reference.html)
+- [Technical reference (HTML)](learning/cctv2-technical-reference.html)
 - [Plain-language guide](learning/non-technical-guide.html) — for non-technical readers
 
 ---
