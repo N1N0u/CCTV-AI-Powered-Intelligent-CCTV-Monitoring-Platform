@@ -1,65 +1,78 @@
 <!--
-  DRAFT — review, capture the screenshots listed in screenshots.md, replace
-  the placeholder image paths, then move this file to the repository root
-  as README.md. Nothing in the application code depends on this draft.
+  PRESENTATION-ONLY README (merged final draft).
+  Publish this file as the repo root README together with:
+    - docs/screenshots/            (dashboard, demo.gif/mp4, add-camera, grid, drawing, event-evidence, assistant, tests, explainer)
+    - docs/learning/*.html         (explainer + 16 lessons, linked below)
+    - docs/reference/*.html        (technical reference, linked below)
+    - docs/learning/non-technical-guide.html
+  Do NOT push src/, frontend/, tests/, configs/, or data/ if the source
+  code is to remain private. Replace YOUR-USERNAME links only if needed.
 -->
 
-# CCTV — AI-Powered Intelligent CCTV Monitoring Platform
+# CCTV2 — AI-Powered Intelligent CCTV Monitoring Platform
 
-<p align="center">
-  <img alt="Python 3.11+" src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white">
-  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white">
-  <img alt="YOLO" src="https://img.shields.io/badge/YOLO-Ultralytics-111827">
-  <img alt="React" src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black">
-  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-56%20passing-brightgreen">
-</p>
+![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi)
+![Computer Vision](https://img.shields.io/badge/Computer%20Vision-YOLO%20%2B%20ByteTrack-blue)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?logo=typescript&logoColor=white)
+![Tests](https://img.shields.io/badge/backend%20tests-58%20passing-brightgreen)
 
-> Real-time video analytics for security operations. Connect RTSP/IP cameras,
-> webcams, or video files; detect and track people with YOLO + ByteTrack;
-> alert on zone intrusions, lingering, and line crossings with photo evidence;
-> and ask a local AI assistant questions grounded in your own recorded events.
+---
 
-<!-- TODO: replace with a real capture — see screenshots.md (#1 hero shot) -->
-![Dashboard](docs/screenshots/dashboard.png)
+## 🌐 Project Overview
 
-## Table of contents
+CCTV2 is an AI-powered intelligent video surveillance platform designed to transform traditional CCTV systems into automated security monitoring solutions.
 
-- [Features](#features)
-- [Architecture](#architecture)
-- [Tech stack](#tech-stack)
-- [Quick start](#quick-start)
-- [Configuration](#configuration)
-- [Usage](#usage)
-- [API](#api)
-- [Testing](#testing)
-- [Deployment](#deployment)
-- [Documentation](#documentation)
-- [Limitations](#limitations)
+The platform combines computer vision, real-time object detection, multi-object tracking, and AI-assisted event analysis to monitor camera feeds and identify potentially suspicious activities.
 
-## Features
+It supports IP cameras, RTSP streams, webcams, and video files, providing a centralized dashboard for monitoring, security analytics, and event management.
 
-- **Runtime camera management** — the app starts with no cameras; add them from
-  the UI: webcam, uploaded video file, or RTSP (incl. a Dahua XVR builder for
-  local and remote/VPN/public-IP connections). Multi-camera grid view included.
-- **People-first detection** — humans only by default; optionally enable
-  bicycle/car/motorcycle/bus/truck per camera, with per-camera confidence,
-  IoU, and image-size tuning.
-- **Security analytics** — restricted-zone intrusion (per-zone class filters,
-  cooldowns), dwell-time alerts, virtual-line crossings with persisted
-  in/out people counters, and global + per-zone occupancy.
-- **Evidence for every alert** — annotated snapshot saved automatically;
-  dangerous person events (intrusions + lingering) also save a face crop with
-  an anonymous repeat-person label (`person-001…`), purged after 30 days.
-- **Operations dashboard** — Glass HUD React UI: live annotated streams, KPI
-  charts (occupancy donut, people sparkline, event-type bars), mouse/keyboard
-  zone & line editor with undo, event filters/details, max-5 recent events.
-- **Grounded AI assistant** — local Ollama with controlled tool routing: the
-  model picks from five whitelisted read-only tools; backend code executes
-  them, so answers come from real data — never invented SQL or statistics.
-- **One-command startup**, Docker deployment, CI workflow, and metrics endpoint.
+![Dashboard](screenshots/dashboard.png)
 
-## Architecture
+![Demo](screenshots/demo.gif)
+
+*`demo.gif` — dashboard → live annotated stream → event evidence modal.
+Full 92-second walkthrough: [`screenshots/demo.mp4`](screenshots/demo.mp4).*
+
+---
+
+## ⚙️ Key Features
+
+- **Real-Time Object Detection:** Detect people using YOLO-based computer vision models (people-only by default; other classes optional per camera).
+- **Multi-Object Tracking:** Track individuals across video frames using ByteTrack.
+- **Intrusion Detection:** Identify unauthorized entry into restricted security zones.
+- **Dwell-Time Monitoring:** Detect individuals remaining in designated areas beyond configured time limits.
+- **Virtual Line Crossing:** Monitor entry and exit movements with automated people counting (counters persisted across restarts).
+- **Multi-Camera Monitoring:** Manage multiple video sources (Single + Grid views) through a centralized dashboard — cameras are added at runtime via the UI (webcam, uploaded video, or RTSP incl. Dahua XVR local/remote).
+- **Visual Evidence Collection:** Automatically capture an annotated snapshot for every alert; dangerous person events (intrusions + lingering) also save a face crop with an anonymous repeat-person label — *requires the YuNet/SFace ONNX models placed in `models/`; snapshots work without them.*
+- **Security Analytics Dashboard:** Visualize occupancy (donut), people trends (sparkline), event-type bars, camera activity, and security events.
+- **AI-Powered Assistant:** Interact with a locally hosted language model to query recorded security events using natural language — grounded in real data through whitelisted tools, never invented statistics.
+- **Dahua XVR Integration:** Connect supported Dahua surveillance systems through RTSP streams (per-channel, main/sub-stream, local or remote/VPN address).
+
+![Add camera — Dahua remote RTSP](screenshots/add-camera.png)
+
+![Event evidence](screenshots/event-evidence.png)
+
+---
+
+## 🛠 Technologies Used
+
+### Computer Vision & AI
+- Python · OpenCV · Ultralytics YOLO · ByteTrack · Ollama (local LLMs)
+
+### Backend
+- FastAPI · Pydantic · SQLite (WAL)
+
+### Frontend
+- React 19 · TypeScript (strict) · Vite · HTML5 · CSS3
+
+### DevOps & Infrastructure
+- Docker · GitHub Actions · Linux · Prometheus-style metrics endpoint
+
+---
+
+## 🏗 Project Architecture
 
 ```mermaid
 flowchart LR
@@ -70,7 +83,7 @@ flowchart LR
         PL --> AN[Zone / Line monitors]
         PL --> EV[EvidenceWriter]
         EV --> ST[(SQLite · WAL)]
-        API[FastAPI · 27+ routes] --> ST
+        API[FastAPI] --> ST
         API --> VS
         AS[AssistantService] --> ST
         AS -.-> OL[(Ollama · local)]
@@ -81,147 +94,77 @@ flowchart LR
     VS -->|annotated MJPEG| UI
 ```
 
-Design rules worth stealing: pure analytics core with no I/O; one inference
-per frame does detect **and** track; only the latest frame is streamed
-(slow viewers skip, never queue); alerts leave the pipeline via callback so
-storage failures can't kill video. Deep dive:
-[`docs/architecture/overview.md`](docs/architecture/overview.md) ·
-visual explainer (HTML): [`docs/learning/cctv2-explained.html`](docs/learning/cctv2-explained.html)
+1. **Video Acquisition** — webcams, video files, and RTSP/IP cameras; multiple sources.
+2. **Computer Vision Pipeline** — detection + multi-object tracking in a single inference per frame; movement, zone, and line analysis.
+3. **Security Analytics** — intrusion and prolonged-presence detection; occupancy and people-counting statistics; structured security events.
+4. **Backend & Event Management** — FastAPI services; events/configuration/evidence stored in SQLite.
+5. **AI Assistant** — locally hosted language model with controlled, read-only data tools.
+6. **Monitoring Dashboard** — live feeds, analytics, events, and interactive zone/line configuration (mouse + keyboard).
 
-## Tech stack
+![Multi-camera grid](screenshots/grid.png)
 
-| Layer | Technologies |
+---
+
+## 🧠 Core Skills Demonstrated
+
+Computer Vision · Deep Learning · Object Detection & Multi-Object Tracking ·
+Intelligent Video Surveillance · RTSP/IP Camera Integration · Python Backend
+Development (FastAPI) · React + TypeScript Interfaces · AI Integration &
+Automation · System Architecture · Testing (58 backend tests) · Docker & CI
+
+---
+
+## 📸 Screenshots & Demonstration
+
+| Capture | Description |
 |---|---|
-| Backend | Python 3.11+, FastAPI, Pydantic, uvicorn |
-| Computer vision | OpenCV, Ultralytics YOLO, ByteTrack (`configs/bytetrack.yaml`) |
-| Storage | SQLite (WAL, parameterized queries, indexed) |
-| Frontend | React 19, TypeScript (strict), Vite, Lucide icons, plain CSS tokens |
-| AI assistant | Ollama (local LLM), controlled tool routing |
-| Ops | Docker multi-stage build, GitHub Actions CI, Prometheus-style `/metrics` |
+| ![Dashboard](screenshots/dashboard.png) | Operations dashboard: live annotated stream, KPI tiles, camera rail, assistant |
+| ![Grid view](screenshots/grid.png) | Multi-camera grid with live tiles and people counts |
+| ![Drawing](screenshots/drawing.png) | Drawing a security zone directly on the live video |
+| ![Evidence](screenshots/event-evidence.png) | Event details with saved scene snapshot |
+| ![Assistant](screenshots/assistant.png) | Assistant answering from recorded events |
+| ![Tests](screenshots/tests.png) | Verification: 58 backend tests passing, ruff clean |
 
-## Quick start
+**Video:** [`demo.mp4`](screenshots/demo.mp4) — ~90-second walkthrough
+(dashboard → live stream → evidence → add-camera → grid → assistant → tests).
 
-Requirements: Python ≥ 3.11, Node ≥ 18 (frontend build), a YOLO weights file
-(e.g. `yolo26n.pt`), and a video source (webcam, file, or RTSP camera).
+---
 
-```bash
-git clone <your-repo-url> cctv2 && cd cctv2
-./run.sh        # venv + deps + frontend build, then http://127.0.0.1:8000
-```
+## 📚 Documentation & Learning Material
 
-Open the dashboard, press **＋ Add camera** in the Cameras panel, choose
-Webcam / Video file / Dahua XVR (RTSP), and the live annotated stream starts.
-Presets for scripts/Docker: `CCTV2_SOURCE=0 ./run.sh` (one webcam) or
-`CCTV2_CAMERAS="front=0;back=rtsp://192.168.1.108/…"`.
+- [Visual explainer](learning/cctv2-explained.html) — architecture and lessons with diagrams
+- [Technical reference (HTML)](reference/cctv2-technical-reference.html)
+- [Plain-language guide](learning/non-technical-guide.html) — for non-technical readers
 
-Manual/dev mode:
+---
 
-```bash
-python3 -m venv .venv && .venv/bin/pip install -e .[dev]
-.venv/bin/python -m cctv2.main          # terminal 1: API on :8000
-cd frontend && npm install && npm run dev   # terminal 2: UI on :5173 (proxied)
-```
+## 🔒 Source Code Notice
 
-## Configuration
+The source code is not publicly available.
 
-All settings live in one frozen dataclass (`src/cctv2/config.py`) with
-`CCTV2_*` env overrides — see [`.env.example`](.env.example) for every variable.
-The ones you’ll meet first:
+This repository is intended for project presentation, technical documentation, and portfolio demonstration purposes only — screenshots, demonstration media, and learning material.
 
-| Variable | Default | Meaning |
-|---|---|---|
-| `CCTV2_SOURCE` | unset (no cameras) | `0` webcam · file path · RTSP URL (preset) |
-| `CCTV2_CAMERAS` | unset | `front=0;back=<path-or-url>` for multiple presets |
-| `CCTV2_CLASSES` | `0` | COCO ids to detect (0 person, 1 bicycle, 2 car, 3 moto, 5 bus, 7 truck) |
-| `CCTV2_CONFIDENCE` / `CCTV2_IOU` / `CCTV2_IMAGE_SIZE` | `0.35` / `0.6` / `960` | detection tuning (benchmarked defaults) |
-| `CCTV2_MODEL` | auto-found `yolo26n.pt` | weights path (`.pt` or exported `.onnx`) |
-| `CCTV2_FACE_RETENTION_DAYS` | `30` | face-evidence retention |
-| `CCTV2_OLLAMA_*` | `localhost:11434` … | local assistant endpoint/model |
-| `HOST` / `PORT` | `127.0.0.1` / `8000` | bind (use `0.0.0.0` only inside a VPN) |
+All rights to the project and its implementation are reserved by the author.
 
-## Usage
+Interested in a deployment, collaboration, or a custom build based on this platform? Please reach out via the contact channels on my profile.
 
-1. **Add a camera** (＋ button): webcam index, upload a video to analyse, or
-   Dahua XVR over RTSP — *Local network* or *Remote (internet/VPN)* with the
-   public/DDNS/VPN address and forwarded port. Serial numbers are labels only
-   (Dahua P2P cannot be used as an RTSP source). Pick detection classes
-   (people checked by default) and optional confidence/resolution overrides.
-2. **Watch** in Single view, or switch to **Grid** for all cameras at once.
-   Click a tile to configure that camera.
-3. **Draw zones/lines** on the video (mouse, or keyboard: arrows + Enter,
-   Esc clears): zones alert on intrusion/dwell, lines count crossings in/out.
-   Rename inline, delete with Undo, every change persists immediately.
-4. **Review events** (latest 5): filter by type/severity/camera, open an event
-   for its snapshot, face crop (dangerous person events), and details.
-5. **Ask the assistant** (right rail): “How many intrusions today?”,
-   “How many people are inside right now?” — answers come from recorded data.
+---
 
-<!-- TODO: capture — see screenshots.md -->
-![Add camera — Dahua remote RTSP](docs/screenshots/add-camera.png)
-![Event evidence modal](docs/screenshots/event-evidence.png)
+## 👨‍💻 Developed By
 
-## API
+**ALIAT Atef**
 
-27+ routes: system (`/health`, `/system/info`, `/metrics`), cameras
-(list/create/upload/delete, per-camera status/stats/feed/start/stop),
-events (CRUD, filters, summary, snapshot/face images), security configuration
-(zones + lines, applied live), and the assistant (`/assistant/chat`, sessions).
-Interactive OpenAPI at `http://127.0.0.1:8000/docs`. Full table:
-[`docs/api/endpoints.md`](docs/api/endpoints.md) ·
-[technical reference (HTML)](docs/reference/cctv2-technical-reference.html)
+Computer Vision Engineer | AI & Machine Learning Developer
 
-```bash
-curl -s localhost:8000/cameras
-curl -s "localhost:8000/events?severity=high&limit=5"
-curl -s -X POST localhost:8000/assistant/chat \
-  -H 'Content-Type: application/json' -d '{"question":"How many intrusions today?"}'
-```
+Responsible for the architecture, development, and implementation of the AI-powered video surveillance platform.
 
-## Testing
+**Core Areas of Expertise:**
+- Computer Vision & Deep Learning
+- Object Detection & Multi-Object Tracking
+- Intelligent Video Surveillance
+- Python Backend Development
+- AI Integration & Automation
 
-56 backend tests — analytics, pipeline, store, API, assistant, evidence,
-stream — all run **without a camera, model weights, or Ollama** thanks to
-injected fakes at every boundary:
+---
 
-```bash
-.venv/bin/python -m pytest -q     # 56 passed
-.venv/bin/ruff check .
-cd frontend && npm run build      # strict TypeScript + Vite
-```
-
-## Deployment
-
-Docker (multi-stage: Node builds the frontend, Python serves API + build):
-
-```bash
-# put a video at ./data/sample.mp4 and weights at ./yolo26n.pt first
-docker compose up --build         # → http://localhost:8000
-```
-
-Remote access: prefer a private VPN (Tailscale/WireGuard) — run with
-`HOST=0.0.0.0 ./run.sh` and browse to the machine’s VPN address. There is
-**no authentication yet**: never expose port 8000 or camera RTSP ports
-directly to the internet without a VPN/reverse-proxy you control.
-
-## Documentation
-
-| Doc | What |
-|---|---|
-| [`docs/learning/cctv2-explained.html`](docs/learning/cctv2-explained.html) | Visual explainer: architecture + all lessons with diagrams |
-| [`docs/learning/lesson-01.html`](docs/learning/lesson-01.html) … `lesson-16.html` | 16-lesson course with real-code walkthroughs |
-| [`docs/reference/cctv2-technical-reference.html`](docs/reference/cctv2-technical-reference.html) | Complete technical reference (HTML) |
-| [`docs/learning/non-technical-guide.html`](docs/learning/non-technical-guide.html) | Plain-language guide for non-engineers |
-| [`docs/architecture.md`](docs/architecture.md) | Module map & design decisions |
-| [`docs/architecture/project-roadmap.html`](docs/architecture/project-roadmap.html) | Phased delivery status |
-
-## Limitations
-
-Honest list (see technical reference §7): no authentication; one model
-instance per camera; face evidence needs `models/yunet.onnx` + `sface.onnx`
-(snapshots work without them); snapshots have no retention purge yet;
-Dahua P2P/serial cannot be consumed as RTSP (use a reachable IP/VPN/forwarded port).
-
-## License
-
-<!-- TODO: add a LICENSE file before public release and link it here. -->
-License not yet specified — all rights reserved by the author until added.
+*Last Updated: January 2027*
