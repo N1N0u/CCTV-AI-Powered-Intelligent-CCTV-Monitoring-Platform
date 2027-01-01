@@ -4,7 +4,7 @@
   as README.md. Nothing in the application code depends on this draft.
 -->
 
-# CCTV2 — AI-Powered Intelligent CCTV Monitoring Platform
+# CCTV — AI-Powered Intelligent CCTV Monitoring Platform
 
 <p align="center">
   <img alt="Python 3.11+" src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white">
