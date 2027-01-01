@@ -145,9 +145,9 @@
 <body>
 <nav class="topnav">
   <span class="brand-sm">CCTV<span>2</span> Reference</span>
-  <a href="../learning/cctv2-explained.html">Explained + lessons</a>
+  <a href="cctv2-explained.html">Explained + architecture</a>
   <a href="cctv2-technical-reference.html">Technical reference</a>
-  <a href="../learning/non-technical-guide.html">Guide (plain language)</a>
+  <a href="non-technical-guide.html">Guide (plain language)</a>
 </nav>
 <main class="wrap">
 
@@ -155,8 +155,8 @@
 <h1>CCTV2 Technical Reference</h1>
 <p>Complete maintainer reference for <code>~/Documents/GitHub/cctv2</code>: architecture,
 API contract, schema, configuration, and known limitations. Companion pages:
-<a href="../learning/cctv2-explained.html">visual explainer + 16 lessons</a> ·
-<a href="../learning/non-technical-guide.html">plain-language guide</a>.</p>
+<a href="cctv2-explained.html">visual explainer</a> ·
+<a href="non-technical-guide.html">plain-language guide</a>.</p>
 
 <h2>1. Architecture</h2>
 <figure class="diagram"><svg viewBox="0 0 920 470" role="img" aria-label="System connection map">
@@ -249,6 +249,11 @@ OpenAPI at <code>/docs</code> when running.</p>
   <li>No frontend automated tests; browser-verified per release. CI workflow exists (.github/workflows/ci.yml).</li>
 </ul>
 
+<h2>8. History (verified)</h2>
+<p>Five commits, all 2026-12-30: <code>a64ffb0</code> complete app → <code>dc6d655</code> design system →
+<code>77d5c8f</code> Glass HUD → <code>d470811</code> evidence/faces/WAL/CI → <code>c062281</code> run.sh rework.
+Pre-first-commit development happened outside this repo (unknown — not reconstructed here).
+Full narrative: <code>docs/architecture/project-roadmap.html</code>.</p>
 </main>
 </body>
 </html>
