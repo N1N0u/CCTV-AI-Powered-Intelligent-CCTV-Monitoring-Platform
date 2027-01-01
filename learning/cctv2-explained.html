@@ -1,0 +1,722 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#050a12">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2322d3ee' stroke-width='2'%3E%3Cpath d='M23 7l-7 5 7 5V7z'/%3E%3Crect x='1' y='5' width='15' height='14' rx='2'/%3E%3C/svg%3E">
+<title>CCTV2 Explained — Architecture &amp; Lessons with Diagrams</title>
+<style>
+  /* Glass HUD explainer — same design language as the app itself.
+     Self-contained on purpose: no fonts, images, or scripts from the network. */
+  :root {
+    --canvas:#050a12;
+    --glass:rgba(13,25,41,.62); --glass-strong:rgba(17,32,52,.85);
+    --line:rgba(125,211,252,.18); --line-strong:rgba(125,211,252,.4);
+    --ink:#eaf6ff; --ink-2:#a8c3d9; --ink-3:#6f8aa3;
+    --cyan:#22d3ee; --teal:#2dd4bf; --deep:#0e7490; --blue:#2563eb;
+    --success:#34d399; --warning:#fbbf24; --danger:#fb7185;
+    --radius:14px; --radius-s:8px;
+    --font-ui:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    --font-mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body {
+    margin:0; color:var(--ink); font-family:var(--font-ui); font-size:15px; line-height:1.55;
+    background:
+      radial-gradient(900px 480px at 12% -10%, rgba(34,211,238,.14), transparent 60%),
+      radial-gradient(800px 420px at 92% 0%, rgba(45,212,191,.10), transparent 55%),
+      linear-gradient(rgba(125,211,252,.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(125,211,252,.045) 1px, transparent 1px),
+      var(--canvas);
+    background-size:auto,auto,44px 44px,44px 44px,auto;
+  }
+  code, .mono { font-family:var(--font-mono); }
+  a { color:var(--cyan); }
+
+  /* layout: fixed sidebar + scrolling main */
+  .shell { display:grid; grid-template-columns:250px minmax(0,1fr); min-height:100dvh; }
+  .sidebar {
+    position:sticky; top:0; height:100dvh; overflow-y:auto;
+    padding:20px 14px; border-right:1px solid var(--line);
+    background:rgba(8,17,30,.72); backdrop-filter:blur(16px) saturate(1.2);
+  }
+  .brand { font-size:19px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; padding:4px 8px 2px; }
+  .brand span { color:var(--cyan); }
+  .sidebar .sub { color:var(--ink-3); font-size:12px; padding:0 8px 14px; }
+  .nav-group { margin:14px 8px 6px; font-size:11px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--ink-3); }
+  .sidebar a {
+    display:block; padding:6px 10px; border-radius:8px; color:var(--ink-2);
+    text-decoration:none; font-size:13.5px; border-left:2px solid transparent;
+  }
+  .sidebar a:hover { background:rgba(34,211,238,.1); color:var(--ink); }
+  .sidebar a.active { background:rgba(34,211,238,.16); color:var(--ink); border-left-color:var(--cyan); font-weight:600; }
+  main { padding:34px 40px 80px; max-width:1080px; width:100%; margin:0 auto; }
+  @media (max-width:900px){
+    .shell{grid-template-columns:1fr}
+    .sidebar{position:static;height:auto}
+    main{padding:24px 18px 60px}
+  }
+
+  /* hero */
+  .hero {
+    border:1px solid var(--line-strong); border-radius:18px; padding:34px 36px;
+    background:var(--glass-strong); backdrop-filter:blur(18px) saturate(1.3);
+    box-shadow:inset 0 1px 0 rgba(186,230,253,.1), 0 18px 50px rgba(0,0,0,.5);
+    margin-bottom:26px;
+  }
+  .hero h1 { margin:0 0 8px; font-size:34px; letter-spacing:.01em; }
+  .hero h1 .grad { color:var(--cyan); }
+  .hero p { color:var(--ink-2); max-width:68ch; margin:0 0 20px; }
+  .stat-chips { display:flex; flex-wrap:wrap; gap:10px; }
+  .chip {
+    border:1px solid var(--line-strong); border-radius:999px; padding:6px 14px;
+    background:rgba(8,47,73,.5); font-size:13px; color:var(--ink-2);
+  }
+  .chip b { color:var(--ink); font-family:var(--font-mono); font-size:15px; }
+
+  section.lesson { scroll-margin-top:20px; margin-bottom:26px; }
+  .lesson-head { display:flex; align-items:baseline; gap:12px; margin:0 2px 10px; }
+  .lesson-no {
+    font-family:var(--font-mono); font-weight:800; font-size:13px; color:var(--accent-ink,#04222e);
+    background:linear-gradient(135deg,var(--deep),var(--cyan)); color:#ecfeff;
+    border-radius:8px; padding:3px 10px; flex:none;
+  }
+  .lesson-head h2 { margin:0; font-size:21px; }
+  .panel {
+    background:var(--glass); border:1px solid var(--line); border-radius:var(--radius);
+    padding:20px 22px; backdrop-filter:blur(14px) saturate(1.25);
+    box-shadow:inset 0 1px 0 rgba(186,230,253,.09), 0 10px 32px rgba(0,0,0,.45);
+  }
+  .panel h3 { margin:16px 0 6px; font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var(--cyan); }
+  .panel h3:first-child { margin-top:0; }
+  .panel p { color:var(--ink-2); margin:6px 0; }
+  .panel ul { color:var(--ink-2); margin:6px 0; padding-left:20px; }
+  .panel li { margin:3px 0; }
+  .diagram { margin:14px 0 4px; }
+  .diagram svg { width:100%; height:auto; display:block; }
+  .diagram figcaption { color:var(--ink-3); font-size:12.5px; text-align:center; margin-top:6px; }
+  .srcmap { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .srcmap code {
+    font-size:12px; color:var(--ink-2); background:rgba(8,47,73,.55);
+    border:1px solid var(--line); border-radius:6px; padding:2px 8px;
+  }
+  .srcmap code b { color:var(--cyan); font-weight:600; }
+  .why { border-left:3px solid var(--cyan); padding:6px 0 6px 12px; color:var(--ink-2); margin-top:14px; }
+  .exercise { color:var(--ink-3); font-size:13.5px; margin-top:8px; }
+  .exercise b { color:var(--ink-2); }
+  svg text { font-family:var(--font-ui); }
+  @media print { .sidebar { display:none; } .shell { grid-template-columns:1fr; } section.lesson { break-inside:avoid; } }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior:auto; } * { transition:none !important; } }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <nav class="sidebar" aria-label="Contents">
+    <div class="brand">CCTV<span>2</span></div>
+    <div class="sub">Explained — architecture &amp; 16 lessons</div>
+    <div class="nav-group">System</div>
+    <a href="#architecture">Architecture map</a>
+    <a href="#data-flow">How data moves</a>
+    <a href="#history">Startup &amp; history</a>
+    <div class="nav-group">Lessons</div>
+    <a href="#lesson-01">01 · Fundamentals</a>
+    <a href="#lesson-02">02 · Architecture</a>
+    <a href="#lesson-03">03 · Environment &amp; deps</a>
+    <a href="#lesson-04">04 · Python backend</a>
+    <a href="#lesson-05">05 · FastAPI</a>
+    <a href="#lesson-06">06 · Cameras</a>
+    <a href="#lesson-07">07 · OpenCV &amp; streaming</a>
+    <a href="#lesson-08">08 · Detection</a>
+    <a href="#lesson-09">09 · Tracking &amp; analytics</a>
+    <a href="#lesson-10">10 · Database &amp; events</a>
+    <a href="#lesson-11">11 · React &amp; TypeScript</a>
+    <a href="#lesson-12">12 · Integration</a>
+    <a href="#lesson-13">13 · AI assistant</a>
+    <a href="#lesson-14">14 · Security configuration</a>
+    <a href="#lesson-15">15 · Testing &amp; debugging</a>
+    <a href="#lesson-16">16 · Deployment</a>
+  </nav>
+
+  <main>
+    <header class="hero">
+      <h1>CCTV2 <span class="grad">Explained</span></h1>
+      <p>How this AI CCTV platform is put together — every lesson, every connection —
+      traced through the real code. Start at the architecture map, then follow the lessons in order to rebuild it from scratch in your head.</p>
+      <div class="stat-chips">
+        <span class="chip"><b data-count="27">0</b> API routes</span>
+        <span class="chip"><b data-count="42">0</b> backend tests</span>
+        <span class="chip"><b data-count="13">0</b> Python modules</span>
+        <span class="chip"><b data-count="7">0</b> UI components</span>
+        <span class="chip"><b data-count="16">0</b> lessons</span>
+        <span class="chip"><b data-count="5">0</b> git commits</span>
+      </div>
+    </header>
+
+    <!-- ================= ARCHITECTURE ================= -->
+    <section class="lesson" id="architecture">
+      <div class="lesson-head"><span class="lesson-no">SYS</span><h2>Architecture map — how everything connects</h2></div>
+      <div class="panel">
+        <figure class="diagram">
+          <svg viewBox="0 0 920 470" role="img" aria-label="System connection map">
+            <defs>
+              <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#22d3ee"/></marker>
+              <marker id="arrg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#34d399"/></marker>
+            </defs>
+            <!-- browser -->
+            <rect x="20" y="30" width="240" height="150" rx="14" fill="rgba(17,32,52,.85)" stroke="#12506b"/>
+            <text x="140" y="58" text-anchor="middle" fill="#eaf6ff" font-size="16" font-weight="700">Browser · React + TS</text>
+            <text x="140" y="80" text-anchor="middle" fill="#a8c3d9" font-size="12">App.tsx polls REST (1s / 5s)</text>
+            <text x="140" y="100" text-anchor="middle" fill="#a8c3d9" font-size="12">MJPEG &lt;img&gt; · SVG zone overlay</text>
+            <text x="140" y="130" text-anchor="middle" fill="#22d3ee" font-size="12" font-family="monospace">api.ts · types.ts</text>
+            <text x="140" y="160" text-anchor="middle" fill="#6f8aa3" font-size="11">components: Rail · KPI · Video · Stats</text>
+            <text x="140" y="176" text-anchor="middle" fill="#6f8aa3" font-size="11">Editor · Events · Assistant</text>
+            <!-- backend box -->
+            <rect x="360" y="20" width="300" height="310" rx="16" fill="rgba(13,25,41,.55)" stroke="#12506b" stroke-dasharray="6 4"/>
+            <text x="510" y="44" text-anchor="middle" fill="#22d3ee" font-size="13" font-weight="700" letter-spacing="2">FASTAPI · api.py create_app()</text>
+            <rect x="380" y="60" width="120" height="52" rx="8" fill="#0e7490" opacity=".85"/><text x="440" y="91" text-anchor="middle" fill="#ecfeff" font-size="13" font-weight="700">cameras[]</text>
+            <rect x="520" y="60" width="120" height="52" rx="8" fill="#0e7490" opacity=".85"/><text x="580" y="91" text-anchor="middle" fill="#ecfeff" font-size="13" font-weight="700">events</text>
+            <rect x="380" y="126" width="120" height="52" rx="8" fill="#155e75" opacity=".9"/><text x="440" y="157" text-anchor="middle" fill="#ecfeff" font-size="13">security-config</text>
+            <rect x="520" y="126" width="120" height="52" rx="8" fill="#155e75" opacity=".9"/><text x="580" y="157" text-anchor="middle" fill="#ecfeff" font-size="13">assistant</text>
+            <rect x="380" y="192" width="260" height="52" rx="8" fill="#164e63" opacity=".9"/><text x="510" y="223" text-anchor="middle" fill="#ecfeff" font-size="13">EvidenceWriter → snapshots + faces</text>
+            <rect x="380" y="258" width="120" height="52" rx="8" fill="#134e4a" opacity=".9"/><text x="440" y="289" text-anchor="middle" fill="#ccfbf1" font-size="13">Store · SQLite WAL</text>
+            <rect x="520" y="258" width="120" height="52" rx="8" fill="#134e4a" opacity=".9"/><text x="580" y="289" text-anchor="middle" fill="#ccfbf1" font-size="13">metrics · health</text>
+            <!-- pipeline -->
+            <rect x="380" y="350" width="260" height="96" rx="12" fill="rgba(19,78,74,.5)" stroke="#2dd4bf"/>
+            <text x="510" y="376" text-anchor="middle" fill="#99f6e4" font-size="14" font-weight="700">per-camera thread</text>
+            <text x="510" y="398" text-anchor="middle" fill="#a8c3d9" font-size="12">Camera → VideoStream → Pipeline</text>
+            <text x="510" y="418" text-anchor="middle" fill="#a8c3d9" font-size="12">YOLO+ByteTrack → Zone/Line monitors → MJPEG</text>
+            <text x="510" y="438" text-anchor="middle" fill="#6f8aa3" font-size="11">vision · analytics · pipeline · stream · camera</text>
+            <!-- external -->
+            <rect x="720" y="60" width="180" height="70" rx="12" fill="rgba(17,32,52,.85)" stroke="#7c3a5c"/>
+            <text x="810" y="90" text-anchor="middle" fill="#fbcfe8" font-size="14" font-weight="700">Ollama (local)</text>
+            <text x="810" y="112" text-anchor="middle" fill="#a8c3d9" font-size="11">LLM only picks tools</text>
+            <rect x="720" y="258" width="180" height="70" rx="12" fill="rgba(17,32,52,.85)" stroke="#12506b"/>
+            <text x="810" y="288" text-anchor="middle" fill="#eaf6ff" font-size="14" font-weight="700">Cameras / files</text>
+            <text x="810" y="310" text-anchor="middle" fill="#a8c3d9" font-size="11">webcam · mp4 · RTSP</text>
+            <rect x="20" y="258" width="240" height="70" rx="12" fill="rgba(17,32,52,.85)" stroke="#12506b"/>
+            <text x="140" y="288" text-anchor="middle" fill="#eaf6ff" font-size="14" font-weight="700">data/snapshots/</text>
+            <text x="140" y="310" text-anchor="middle" fill="#a8c3d9" font-size="11">event JPEGs + face crops</text>
+            <!-- arrows -->
+            <line x1="260" y1="80" x2="378" y2="80" stroke="#22d3ee" stroke-width="2" marker-end="url(#arr)"/>
+            <line x1="378" y1="105" x2="262" y2="105" stroke="#22d3ee" stroke-width="2" marker-end="url(#arr)"/>
+            <line x1="510" y1="330" x2="510" y2="348" stroke="#2dd4bf" stroke-width="2" marker-end="url(#arr)"/>
+            <line x1="640" y1="150" x2="718" y2="105" stroke="#f472b6" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arr)"/>
+            <line x1="718" y1="120" x2="642" y2="155" stroke="#f472b6" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arr)"/>
+            <line x1="718" y1="290" x2="642" y2="390" stroke="#22d3ee" stroke-width="2" marker-end="url(#arr)"/>
+            <line x1="262" y1="290" x2="378" y2="285" stroke="#34d399" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrg)"/>
+            <text x="319" y="72" text-anchor="middle" fill="#22d3ee" font-size="11">REST</text>
+            <text x="319" y="122" text-anchor="middle" fill="#22d3ee" font-size="11">MJPEG</text>
+          </svg>
+          <figcaption>System map: dashed lines = file/evidence flow and the assistant’s tool calls. Everything runs on one machine; no cloud anywhere.</figcaption>
+        </figure>
+        <p>Three rules explain the whole shape: <b>pure core</b> (analytics knows no I/O), <b>one thread per camera</b> (inference never blocks HTTP), and <b>evidence at the edge</b> (the pipeline emits alerts; a separate writer persists rows + JPEGs).</p>
+        <div class="srcmap"><code><b>api.py:158</b> create_app factory</code><code><b>pipeline.py:61</b> process()</code><code><b>store.py:29</b> Store</code></div>
+      </div>
+    </section>
+
+    <section class="lesson" id="data-flow">
+      <div class="lesson-head"><span class="lesson-no">FLOW</span><h2>How data moves — frame, event, config, chat</h2></div>
+      <div class="panel">
+        <figure class="diagram">
+          <svg viewBox="0 0 920 300" role="img" aria-label="Data flow steps">
+            <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#22d3ee"/></marker></defs>
+            <g font-size="12" fill="#a8c3d9" text-anchor="middle">
+              <rect x="10" y="30" width="140" height="64" rx="10" fill="#0e7490"/><text x="80" y="58" fill="#ecfeff" font-weight="700">1 · FRAME</text><text x="80" y="78" fill="#cffafe">camera.read()</text>
+              <rect x="170" y="30" width="140" height="64" rx="10" fill="#155e75"/><text x="240" y="58" fill="#ecfeff" font-weight="700">2 · TRACK</text><text x="240" y="78" fill="#cffafe">YOLO + ByteTrack</text>
+              <rect x="330" y="30" width="140" height="64" rx="10" fill="#164e63"/><text x="400" y="58" fill="#ecfeff" font-weight="700">3 · ANALYZE</text><text x="400" y="78" fill="#cffafe">zones · dwell · lines</text>
+              <rect x="490" y="30" width="140" height="64" rx="10" fill="#134e4a"/><text x="560" y="58" fill="#ccfbf1" font-weight="700">4 · EVIDENCE</text><text x="560" y="78" fill="#ccfbf1">row + snapshot (+face)</text>
+              <rect x="650" y="30" width="120" height="64" rx="10" fill="#0e7490"/><text x="710" y="58" fill="#ecfeff" font-weight="700">5 · STORE</text><text x="710" y="78" fill="#cffafe">SQLite WAL</text>
+              <rect x="790" y="30" width="120" height="64" rx="10" fill="#12506b"/><text x="850" y="58" fill="#ecfeff" font-weight="700">6 · UI POLLS</text><text x="850" y="78" fill="#cffafe">events · stats · KPI</text>
+              <line x1="150" y1="62" x2="168" y2="62" stroke="#22d3ee" stroke-width="2" marker-end="url(#a2)"/>
+              <line x1="310" y1="62" x2="328" y2="62" stroke="#22d3ee" stroke-width="2" marker-end="url(#a2)"/>
+              <line x1="470" y1="62" x2="488" y2="62" stroke="#22d3ee" stroke-width="2" marker-end="url(#a2)"/>
+              <line x1="630" y1="62" x2="648" y2="62" stroke="#22d3ee" stroke-width="2" marker-end="url(#a2)"/>
+              <line x1="770" y1="62" x2="788" y2="62" stroke="#22d3ee" stroke-width="2" marker-end="url(#a2)"/>
+            </g>
+            <g font-size="12" fill="#a8c3d9" text-anchor="middle">
+              <rect x="10" y="150" width="200" height="56" rx="10" fill="rgba(14,116,144,.35)" stroke="#0e7490"/><text x="110" y="176" fill="#ecfeff" font-weight="700">CONFIG (reverse)</text><text x="110" y="196">draw → PUT → live pipeline</text>
+              <rect x="250" y="150" width="200" height="56" rx="10" fill="rgba(19,78,74,.35)" stroke="#2dd4bf"/><text x="350" y="176" fill="#ccfbf1" font-weight="700">CHAT (grounded)</text><text x="350" y="196">question → tool → facts → answer</text>
+              <rect x="490" y="150" width="200" height="56" rx="10" fill="rgba(14,116,144,.35)" stroke="#0e7490"/><text x="590" y="176" fill="#ecfeff" font-weight="700">STREAM (push)</text><text x="590" y="196">annotated MJPEG, latest frame only</text>
+              <rect x="730" y="150" width="180" height="56" rx="10" fill="rgba(19,78,74,.35)" stroke="#2dd4bf"/><text x="820" y="176" fill="#ccfbf1" font-weight="700">METRICS (pull)</text><text x="820" y="196">/metrics text counters</text>
+            </g>
+            <text x="460" y="125" text-anchor="middle" fill="#6f8aa3" font-size="12">top row = the frame pipeline · bottom row = the three side channels</text>
+            <text x="460" y="260" text-anchor="middle" fill="#6f8aa3" font-size="12">Failure rule everywhere: log it, surface a status, keep the other channels alive.</text>
+          </svg>
+          <figcaption>Every byte path in the system. The frame path runs ~10×/second; the side channels run on demand.</figcaption>
+        </figure>
+        <div class="srcmap"><code><b>stream.py:125</b> _run loop</code><code><b>evidence.py:65</b> __call__</code><code><b>assistant.py:163</b> ask()</code></div>
+      </div>
+    </section>
+
+    <section class="lesson" id="history">
+      <div class="lesson-head"><span class="lesson-no">HIST</span><h2>Startup &amp; verified git history</h2></div>
+      <div class="panel">
+        <figure class="diagram">
+          <svg viewBox="0 0 920 250" role="img" aria-label="Git history timeline">
+            <line x1="40" y1="70" x2="880" y2="70" stroke="#12506b" stroke-width="3"/>
+            <g font-size="12">
+              <circle cx="90" cy="70" r="10" fill="#22d3ee"/><text x="90" y="110" text-anchor="middle" fill="#eaf6ff" font-weight="700">a64ffb0 · first commit</text><text x="90" y="130" text-anchor="middle" fill="#a8c3d9">complete app, 44 files</text><text x="90" y="148" text-anchor="middle" fill="#6f8aa3">17:55</text>
+              <circle cx="300" cy="70" r="10" fill="#22d3ee"/><text x="300" y="110" text-anchor="middle" fill="#eaf6ff" font-weight="700">dc6d655 · design system</text><text x="300" y="130" text-anchor="middle" fill="#a8c3d9">rail, KPI, keyboard drawing</text><text x="300" y="148" text-anchor="middle" fill="#6f8aa3">18:13</text>
+              <circle cx="510" cy="70" r="10" fill="#22d3ee"/><text x="510" y="110" text-anchor="middle" fill="#eaf6ff" font-weight="700">77d5c8f · Glass HUD</text><text x="510" y="130" text-anchor="middle" fill="#a8c3d9">charts, max-5 events</text><text x="510" y="148" text-anchor="middle" fill="#6f8aa3">18:18</text>
+              <circle cx="690" cy="70" r="10" fill="#2dd4bf"/><text x="690" y="110" text-anchor="middle" fill="#eaf6ff" font-weight="700">d470811 · evidence+faces</text><text x="690" y="130" text-anchor="middle" fill="#a8c3d9">snapshots, counters, WAL, CI</text><text x="690" y="148" text-anchor="middle" fill="#6f8aa3">18:45</text>
+              <circle cx="850" cy="70" r="10" fill="#2dd4bf"/><text x="850" y="110" text-anchor="middle" fill="#eaf6ff" font-weight="700">c062281 · run.sh</text><text x="850" y="130" text-anchor="middle" fill="#a8c3d9">local .venv, video sources</text><text x="850" y="148" text-anchor="middle" fill="#6f8aa3">19:03</text>
+            </g>
+            <text x="460" y="200" text-anchor="middle" fill="#6f8aa3" font-size="12">All five commits on 2026-12-30. Pre-first-commit development happened outside this repo — marked unknown, never invented.</text>
+            <text x="460" y="228" text-anchor="middle" fill="#a8c3d9" font-size="12" font-family="monospace">./run.sh → .venv → pip install -e . → npm build (if stale) → uvicorn :8000</text>
+          </svg>
+          <figcaption>Verified history: a big-bang first commit, then redesign, evidence, and ops hardening — all in one evening.</figcaption>
+        </figure>
+        <div class="srcmap"><code><b>run.sh</b> one-command startup</code><code><b>main.py:9</b> entry point</code></div>
+      </div>
+    </section>
+
+    <!-- ================= LESSONS ================= -->
+    <section class="lesson" id="lesson-01">
+      <div class="lesson-head"><span class="lesson-no">L01</span><h2>Fundamentals &amp; requirements</h2></div>
+      <div class="panel">
+        <h3>Concept — five jobs</h3>
+        <figure class="diagram"><svg viewBox="0 0 920 170" role="img" aria-label="Five jobs of a CCTV platform">
+          <g font-size="13" text-anchor="middle">
+            <rect x="15" y="35" width="165" height="90" rx="12" fill="rgba(14,116,144,.4)" stroke="#0e7490"/><text x="97" y="72" fill="#ecfeff" font-weight="700">1 · INGEST</text><text x="97" y="95" fill="#a8c3d9">webcam · file · RTSP</text>
+            <rect x="195" y="35" width="165" height="90" rx="12" fill="rgba(21,94,117,.4)" stroke="#155e75"/><text x="277" y="72" fill="#ecfeff" font-weight="700">2 · PERCEIVE</text><text x="277" y="95" fill="#a8c3d9">detect + track</text>
+            <rect x="375" y="35" width="165" height="90" rx="12" fill="rgba(22,78,99,.4)" stroke="#164e63"/><text x="457" y="72" fill="#ecfeff" font-weight="700">3 · ANALYZE</text><text x="457" y="95" fill="#a8c3d9">zones · dwell · lines</text>
+            <rect x="555" y="35" width="165" height="90" rx="12" fill="rgba(19,78,74,.4)" stroke="#134e4a"/><text x="637" y="72" fill="#ccfbf1" font-weight="700">4 · REMEMBER</text><text x="637" y="95" fill="#a8c3d9">events + evidence</text>
+            <rect x="735" y="35" width="170" height="90" rx="12" fill="rgba(14,116,144,.4)" stroke="#0e7490"/><text x="820" y="72" fill="#ecfeff" font-weight="700">5 · PRESENT</text><text x="820" y="95" fill="#a8c3d9">dashboard + assistant</text>
+          </g>
+          <text x="460" y="155" text-anchor="middle" fill="#6f8aa3" font-size="12">Plus the hidden sixth job: fail gracefully — every stage degrades to a status, never a crash.</text>
+        </svg><figcaption>Each job is a module group in the codebase — requirements map 1:1 to folders.</figcaption></figure>
+        <p>Prototypes usually stop at job 2. Production pain lives in 3–5: semantics, evidence, and failure behavior.</p>
+        <div class="why"><b>Why it matters:</b> these five jobs are the checklist every later lesson hangs off.</div>
+        <p class="exercise"><b>Exercise:</b> name the file(s) that own each job. Which job would you cut first for an MVP?</p>
+        <div class="srcmap"><code><b>docs/architecture.md</b> prompt mapping</code><code><b>project-roadmap.html</b> phases</code></div>
+      </div>
+    <p style="margin:12px 2px 0"><a href="lesson-01.html">Open this lesson as its own page →</a></p>
+    </section>
+
+    <section class="lesson" id="lesson-02">
+      <div class="lesson-head"><span class="lesson-no">L02</span><h2>Overall system architecture</h2></div>
+      <div class="panel">
+        <h3>Concept — layers with inward dependencies</h3>
+        <figure class="diagram"><svg viewBox="0 0 920 240" role="img" aria-label="Layered architecture">
+          <rect x="60" y="15" width="800" height="52" rx="10" fill="rgba(14,116,144,.45)" stroke="#0e7490"/><text x="460" y="47" text-anchor="middle" fill="#ecfeff" font-size="15" font-weight="700">DELIVERY — FastAPI routes · React dashboard</text>
+          <rect x="60" y="82" width="800" height="52" rx="10" fill="rgba(21,94,117,.45)" stroke="#155e75"/><text x="460" y="114" text-anchor="middle" fill="#ecfeff" font-size="15" font-weight="700">ORCHESTRATION — Pipeline · VideoStream · EvidenceWriter</text>
+          <rect x="60" y="149" width="800" height="52" rx="10" fill="rgba(19,78,74,.45)" stroke="#134e4a"/><text x="460" y="181" text-anchor="middle" fill="#ccfbf1" font-size="15" font-weight="700">ADAPTERS — VisionModel · Camera · Store · Face · Ollama client</text>
+          <rect x="60" y="216" width="800" height="52" rx="10" fill="rgba(30,41,59,.8)" stroke="#334155"/><text x="460" y="248" text-anchor="middle" fill="#eaf6ff" font-size="15" font-weight="700">PURE CORE — models · analytics (no I/O, fully unit-tested)</text>
+          <g stroke="#22d3ee" stroke-width="2"><line x1="460" y1="67" x2="460" y2="80"/><line x1="460" y1="134" x2="460" y2="147"/><line x1="460" y1="201" x2="460" y2="214"/></g>
+          <text x="475" y="145" fill="#22d3ee" font-size="12">depends on ↓ only</text>
+        </svg><figcaption>Arrows point from outer layers inward. The core never imports FastAPI, OpenCV models, or SQL.</figcaption></figure>
+        <p>Factories (<code>create_app</code>, <code>build_stream</code>) wire the layers; tests swap fakes at the seams.</p>
+        <div class="why"><b>Why:</b> swap YOLO→ONNX or SQLite→Postgres by replacing one adapter, not the product.</div>
+        <p class="exercise"><b>Exercise:</b> if <code>analytics.py</code> imported <code>store.py</code>, which tests would break — and why?</p>
+        <div class="srcmap"><code><b>api.py:158</b> create_app</code><code><b>pipeline.py:39</b> injected deps</code></div>
+      </div>
+    <p style="margin:12px 2px 0"><a href="lesson-02.html">Open this lesson as its own page →</a></p>
+    </section>
+
+    <section class="lesson" id="lesson-03">
+      <div class="lesson-head"><span class="lesson-no">L03</span><h2>Environment &amp; dependencies</h2></div>
+      <div class="panel">
+        <h3>Concept — three layers of “stuff that isn’t code”</h3>
+        <figure class="diagram"><svg viewBox="0 0 920 220" role="img" aria-label="Dependency layers">
+          <rect x="40" y="130" width="840" height="62" rx="10" fill="rgba(30,41,59,.85)" stroke="#334155"/><text x="460" y="157" text-anchor="middle" fill="#eaf6ff" font-size="14" font-weight="700">DATA FILES — yolo26n.pt · configs/bytetrack.yaml · models/*.onnx (optional)</text><text x="460" y="179" text-anchor="middle" fill="#a8c3d9" font-size="12">resolved by config.py · missing face models disable that feature only</text>
+          <rect x="40" y="65" width="840" height="52" rx="10" fill="rgba(21,94,117,.5)" stroke="#155e75"/><text x="460" y="97" text-anchor="middle" fill="#ecfeff" font-size="14" font-weight="700">PYTHON — fastapi · uvicorn · httpx · numpy · opencv · ultralytics (pinned)</text>
+          <rect x="40" y="10" width="408" height="42" rx="10" fill="rgba(14,116,144,.5)" stroke="#0e7490"/><text x="244" y="36" text-anchor="middle" fill="#ecfeff" font-size="13" font-weight="700">FRONTEND — react · vite · typescript</text>
+          <rect x="472" y="10" width="408" height="42" rx="10" fill="rgba(19,78,74,.5)" stroke="#134e4a"/><text x="676" y="36" text-anchor="middle" fill="#ccfbf1" font-size="13" font-weight="700">CONFIG — Settings dataclass + CCTV2_* env</text>
+        </svg><figcaption>Pinning is a feature: CV stacks drift silently, so every version is locked to what was tested.</figcaption></figure>
+        <p>One frozen <code>Settings</code> dataclass (<code>config.py:63</code>) is the only place knobs live; <code>.env.example</code> documents each.</p>
+        <div class="why"><b>Why no direct torch dependency?</b> ultralytics brings it in; cctv2 never imports it — fewer pins to break.</div>
+        <p class="exercise"><b>Exercise:</b> add a fake env var to <code>Settings.from_env</code> and document it in <code>.env.example</code>.</p>
+        <div class="srcmap"><code><b>pyproject.toml</b> pins</code><code><b>config.py:108</b> from_env</code><code><b>.env.example</b></code></div>
+      </div>
+    <p style="margin:12px 2px 0"><a href="lesson-03.html">Open this lesson as its own page →</a></p>
+    </section>
+
+    <section class="lesson" id="lesson-04">
+      <div class="lesson-head"><span class="lesson-no">L04</span><h2>Python backend architecture</h2></div>
+      <div class="panel">
+        <h3>Concept — 13 modules, one responsibility each</h3>
+        <figure class="diagram"><svg viewBox="0 0 920 260" role="img" aria-label="Backend module map">
+          <g font-size="12.5" text-anchor="middle">
+            <rect x="330" y="10" width="260" height="44" rx="9" fill="#0e7490"/><text x="460" y="37" fill="#ecfeff" font-weight="700">api.py — routes only</text>
+            <rect x="330" y="70" width="260" height="44" rx="9" fill="#155e75"/><text x="460" y="97" fill="#ecfeff" font-weight="700">pipeline.py — wiring + drawing</text>
+            <rect x="60" y="140" width="190" height="44" rx="9" fill="#134e4a"/><text x="155" y="167" fill="#ccfbf1">vision.py</text>
+            <rect x="270" y="140" width="190" height="44" rx="9" fill="#134e4a"/><text x="365" y="167" fill="#ccfbf1">analytics.py ★ pure</text>
+            <rect x="480" y="140" width="190" height="44" rx="9" fill="#134e4a"/><text x="575" y="167" fill="#ccfbf1">camera.py · stream.py</text>
+            <rect x="690" y="140" width="190" height="44" rx="9" fill="#134e4a"/><text x="785" y="167" fill="#ccfbf1">config.py · models.py</text>
+            <rect x="60" y="205" width="190" height="44" rx="9" fill="#164e63"/><text x="155" y="232" fill="#cffafe">store.py (SQLite)</text>
+            <rect x="270" y="205" width="190" height="44" rx="9" fill="#164e63"/><text x="365" y="232" fill="#cffafe">evidence.py + face.py</text>
+            <rect x="480" y="205" width="190" height="44" rx="9" fill="#3b0764"/><text x="575" y="232" fill="#f3e8ff">assistant.py (Ollama)</text>
+            <rect x="690" y="205" width="190" height="44" rx="9" fill="#164e63"/><text x="785" y="232" fill="#cffafe">main.py (entry)</text>
+          </g>
+          <g stroke="#22d3ee" stroke-width="1.8"><line x1="460" y1="54" x2="460" y2="68"/><line x1="400" y1="114" x2="200" y2="138"/><line x1="460" y1="114" x2="365" y2="138"/><line x1="520" y1="114" x2="640" y2="138"/><line x1="365" y1="184" x2="365" y2="203"/><line x1="155" y1="184" x2="155" y2="203"/></g>
+        </svg><figcaption>★ pure core: no I/O — the most-tested file in the project.</figcaption></figure>
+        <p>Rule of thumb: if a file needs a camera, a network, or a database, it is not the core.</p>
+        <div class="why"><b>Why so many small files?</b> each maps to one test file and one failure mode.</div>
+        <p class="exercise"><b>Exercise:</b> trace a dwell alert through five modules, naming each function.</p>
+        <div class="srcmap"><code><b>vision.py:41</b> track()</code><code><b>pipeline.py:61</b> process()</code><code><b>store.py:29</b> Store</code></div>
+      </div>
+    <p style="margin:12px 2px 0"><a href="lesson-04.html">Open this lesson as its own page →</a></p>
+    </section>
+
+    <section class="lesson" id="lesson-05">
+      <div class="lesson-head"><span class="lesson-no">L05</span><h2>FastAPI &amp; API communication</h2></div>
+      <div class="panel">
+        <h3>Concept — factory, validation at the edge, thin handlers</h3>
+        <figure class="diagram"><svg viewBox="0 0 920 230" role="img" aria-label="API request lifecycle">
+          <g font-size="12.5" text-anchor="middle">
+            <rect x="20" y="80" width="150" height="56" rx="10" fill="#0e7490"/><text x="95" y="104" fill="#ecfeff" font-weight="700">REQUEST</text><text x="95" y="124" fill="#cffafe">JSON / query</text>
+            <rect x="200" y="80" width="160" height="56" rx="10" fill="#155e75"/><text x="280" y="104" fill="#ecfeff" font-weight="700">VALIDATE</text><text x="280" y="124" fill="#cffafe">pydantic models</text>
+            <rect x="390" y="80" width="160" height="56" rx="10" fill="#164e63"/><text x="470" y="104" fill="#ecfeff" font-weight="700">ROUTE</text><text x="470" y="124" fill="#cffafe">3-line handler</text>
+            <rect x="580" y="80" width="160" height="56" rx="10" fill="#134e4a"/><text x="660" y="104" fill="#ecfeff" font-weight="700">SERVICE</text><text x="660" y="124" fill="#cffafe">store · streams</text>
+            <rect x="770" y="80" width="130" height="56" rx="10" fill="#0e7490"/><text x="835" y="104" fill="#ecfeff" font-weight="700">RESPONSE</text><text x="835" y="124" fill="#cffafe">JSON / MJPEG</text>
+          </g>
+          <g stroke="#22d3ee" stroke-width="2"><line x1="170" y1="108" x2="198" y2="108"/><line x1="360" y1="108" x2="388" y2="108"/><line x1="550" y1="108" x2="578" y2="108"/><line x1="740" y1="108" x2="768" y2="108"/></g>
+          <text x="460" y="45" text-anchor="middle" fill="#fb7185" font-size="13">invalid input → 422 · unknown id → 404 · Ollama down → 503</text>
+          <text x="460" y="175" text-anchor="middle" fill="#a8c3d9" font-size="12.5">Traps that actually bite: /events/summary must be declared before /events/{id};</text>
+          <text x="460" y="196" text-anchor="middle" fill="#a8c3d9" font-size="12.5">coordinates are schema-enforced to 0..1 — zones can't be drawn off-frame.</text>
+        </svg><figcaption>Handlers stay thin because logic lives below the API layer.</figcaption></figure>
+        <p><code>create_app()</code> (<code>api.py:158</code>) wires real objects in production and fakes in tests — 27 routes, OpenAPI at <code>/docs</code>.</p>
+        <div class="why"><b>Why a factory?</b> tests never need a camera, weights, or Ollama.</div>
+        <p class="exercise"><b>Exercise:</b> curl <code>/events?severity=bogus</code> — which layer rejects it, and with what status?</p>
+        <div class="srcmap"><code><b>api.py:52</b> EventCreate</code><code><b>api.py:357</b> summary route order</code></div>
+      </div>
+    <p style="margin:12px 2px 0"><a href="lesson-05.html">Open this lesson as its own page →</a></p>
+    </section>
+
+    <section class="lesson" id="lesson-06">
+      <div class="lesson-head"><span class="lesson-no">L06</span><h2>Camera management</h2></div>
+      <div class="panel">
+        <h3>Concept — declared cameras, owned threads, bounded retries</h3>
+        <figure class="diagram"><svg viewBox="0 0 920 230" role="img" aria-label="Camera lifecycle state machine">
+          <defs><marker id="a6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#22d3ee"/></marker></defs>
+          <g font-size="13" text-anchor="middle">
+            <rect x="40" y="85" width="160" height="58" rx="29" fill="#334155"/><text x="120" y="120" fill="#e2e8f0" font-weight="700">stopped</text>
+            <rect x="270" y="85" width="160" height="58" rx="29" fill="#92400e"/><text x="350" y="120" fill="#fef3c7" font-weight="700">starting</text>
+            <rect x="500" y="85" width="160" height="58" rx="29" fill="#065f46"/><text x="580" y="120" fill="#d1fae5" font-weight="700">running</text>
+            <rect x="730" y="85" width="160" height="58" rx="29" fill="#881337"/><text x="810" y="120" fill="#ffe4e6" font-weight="700">error</text>
+          </g>
+          <g stroke="#22d3ee" stroke-width="2" fill="none">
+            <line x1="200" y1="114" x2="268" y2="114" marker-end="url(#a6)"/>
+            <line x1="430" y1="114" x2="498" y2="114" marker-end="url(#a6)"/>
+            <path d="M 580 85 C 580 35, 810 35, 810 83" marker-end="url(#a6)"/>
+            <path d="M 120 85 C 120 30, 810 25, 800 82" stroke="#fb7185" stroke-dasharray="5 4" marker-end="url(#a6)"/>
+          </g>
+          <text x="234" y="100" text-anchor="middle" fill="#a8c3d9" font-size="11">start()</text>
+          <text x="464" y="100" text-anchor="middle" fill="#a8c3d9" font-size="11">model+camera open</text>
+          <text x="695" y="45" text-anchor="middle" fill="#fb7185" font-size="11">3 failed restarts → error</text>
+          <text x="460" y="185" text-anchor="middle" fill="#6f8aa3" font-size="12">POST /cameras/{id}/start|stop · GET /cameras/{id}/status · source URLs never leave the backend</text>
+        </svg><figcaption>One thread per camera: a dead camera shows <code>error</code> in the header pill and rail dot — the rest keeps running.</figcaption></figure>
+        <p>Declaration lives in <code>CCTV2_CAMERAS="front=0;back=rtsp://…"</code> (<code>config.py:48</code>); the registry in <code>api.py</code> builds one <code>VideoStream</code> per spec.</p>
+        <div class="why"><b>Why bounded retries?</b> an unplugged camera must surface as a visible error, not spin forever.</div>
+        <p class="exercise"><b>Exercise:</b> configure two cameras, stop one — what changes in the rail and header?</p>
+        <div class="srcmap"><code><b>stream.py:53</b> start()</code><code><b>stream.py:125</b> _run loop</code><code><b>camera.py:21</b> open()</code></div>
+      </div>
+    <p style="margin:12px 2px 0"><a href="lesson-06.html">Open this lesson as its own page →</a></p>
+    </section>
+
+    <section class="lesson" id="lesson-07">
+      <div class="lesson-head"><span class="lesson-no">L07</span><h2>OpenCV &amp; video streaming</h2></div>
+      <div class="panel">
+        <h3>Concept — pace by inference, publish latest-only</h3>
+        <figure class="diagram"><svg viewBox="0 0 920 230" role="img" aria-label="Frame pacing timeline">
+          <text x="30" y="35" fill="#a8c3d9" font-size="13">camera 30 fps ─────────────────────────────────────────────►</text>
+          <g fill="#22d3ee"><rect x="40" y="55" width="14" height="26" rx="3"/><rect x="75" y="55" width="14" height="26" rx="3"/><rect x="110" y="55" width="14" height="26" rx="3"/><rect x="145" y="55" width="14" height="26" rx="3"/><rect x="180" y="55" width="14" height="26" rx="3"/><rect x="215" y="55" width="14" height="26" rx="3"/><rect x="250" y="55" width="14" height="26" rx="3"/><rect x="285" y="55" width="14" height="26" rx="3"/></g>
+          <text x="30" y="115" fill="#a8c3d9" font-size="13">processed 10 fps ── frame ── sleep remainder ── frame ──►</text>
+          <g>
+            <rect x="40" y="135" width="120" height="30" rx="6" fill="#0e7490"/><text x="100" y="155" text-anchor="middle" fill="#ecfeff" font-size="12">infer ~16ms</text>
+            <rect x="165" y="135" width="80" height="30" rx="6" fill="#334155"/><text x="205" y="155" text-anchor="middle" fill="#cbd5e1" font-size="12">sleep 84ms</text>
+            <rect x="250" y="135" width="120" height="30" rx="6" fill="#0e7490"/><text x="310" y="155" text-anchor="middle" fill="#ecfeff" font-size="12">infer ~16ms</text>
+            <rect x="375" y="135" width="80" height="30" rx="6" fill="#334155"/><text x="415" y="155" text-anchor="middle" fill="#cbd5e1" font-size="12">sleep 84ms</text>
+            <rect x="460" y="135" width="330" height="30" rx="6" fill="none" stroke="#22d3ee" stroke-dasharray="5 4"/><text x="625" y="155" text-anchor="middle" fill="#22d3ee" font-size="12">viewers: always the newest JPEG — never a backlog</text>
+          </g>
+          <text x="30" y="205" fill="#6f8aa3" font-size="12">CAP_PROP_BUFFERSIZE=1 on the capture prevents the driver queue from adding seconds of latency.</text>
+        </svg><figcaption>At 10 fps target with ~16 ms inference, most time is deliberate pacing sleep — and slow viewers skip frames instead of lagging.</figcaption></figure>
+        <p><code>generate_frames</code> (<code>stream.py:98</code>) waits on a <code>Condition</code> for <code>frame_number &gt; last_seen</code> — with the value bound as a lambda default-arg (the classic late-binding trap, commented in code).</p>
+        <div class="why"><b>Why latest-only?</b> live video that falls behind is useless; freshness beats completeness.</div>
+        <p class="exercise"><b>Exercise:</b> raise inference time artificially — what happens to effective fps and latency?</p>
+        <div class="srcmap"><code><b>camera.py:21</b> open + buffer=1</code><code><b>stream.py:177</b> _publish</code></div>
+      </div>
+    <p style="margin:12px 2px 0"><a href="lesson-07.html">Open this lesson as its own page →</a></p>
+    </section>
+
+    <section class="lesson" id="lesson-08">
+      <div class="lesson-head"><span class="lesson-no">L08</span><h2>Computer vision &amp; object detection</h2></div>
+      <div class="panel">
+        <h3>Concept — one call detects <i>and</i> tracks</h3>
+        <figure class="diagram"><svg viewBox="0 0 920 260" role="img" aria-label="Detection box and feet point">
+          <rect x="60" y="25" width="520" height="200" rx="12" fill="rgba(15,23,42,.8)" stroke="#12506b"/>
+          <text x="80" y="50" fill="#6f8aa3" font-size="12" font-family="monospace">frame → model.track(persist=True, conf, iou, classes)</text>
+          <rect x="200" y="70" width="130" height="130" fill="none" stroke="#34d399" stroke-width="2.5"/>
+          <rect x="205" y="48" width="170" height="20" rx="4" fill="#065f46"/><text x="212" y="63" fill="#d1fae5" font-size="12">person #7 · 0.95</text>
+          <circle cx="265" cy="135" r="6" fill="#fbbf24"/><text x="278" y="139" fill="#fbbf24" font-size="12">center</text>
+          <circle cx="265" cy="200" r="6" fill="#22d3ee"/><text x="278" y="204" fill="#22d3ee" font-size="12">anchor (feet) ← zones/lines test this</text>
+          <rect x="200" y="70" width="130" height="26" fill="rgba(251,191,36,.15)"/>
+          <text x="265" y="88" text-anchor="middle" fill="#fde68a" font-size="11">face ROI (upper part)</text>
+          <g x="640" y="25">
+            <text x="640" y="50" fill="#a8c3d9" font-size="13" font-weight="700">confidence gate</text>
+            <rect x="640" y="62" width="240" height="16" rx="8" fill="rgba(125,211,252,.15)"/><rect x="640" y="62" width="120" height="16" rx="8" fill="#22d3ee"/>
+            <text x="885" y="75" text-anchor="end" fill="#eaf6ff" font-size="12" font-family="monospace">0.50</text>
+            <text x="640" y="105" fill="#a8c3d9" font-size="13" font-weight="700">classes tracked</text>
+            <text x="640" y="130" fill="#eaf6ff" font-size="13" font-family="monospace">0 person · 1 bicycle · 2 car</text>
+            <text x="640" y="152" fill="#eaf6ff" font-size="13" font-family="monospace">3 motorcycle · 5 bus · 7 truck</text>
+            <text x="640" y="190" fill="#6f8aa3" font-size="12">parse: zip(strict=True) — length</text>
+            <text x="640" y="208" fill="#6f8aa3" font-size="12">mismatch fails loud, not silent</text>
+          </g>
+        </svg><figcaption>A detection becomes a <code>Track</code>: stable id + class + confidence + box. Everything downstream consumes only that.</figcaption></figure>
+        <p><code>VisionModel.track</code> (<code>vision.py:41</code>) is the only place ultralytics appears; the model is injectable so tests use fakes.</p>
+        <div class="why"><b>Why one inference?</b> the predecessor ran detect+track separately — half the compute for the same result.</div>
+        <p class="exercise"><b>Exercise:</b> export ONNX (<code>scripts/export_onnx.py</code>) and compare <code>inference_ms</code> in stats.</p>
+        <div class="srcmap"><code><b>vision.py:41</b> track()</code><code><b>models.py:13</b> Track</code><code><b>configs/bytetrack.yaml</b></code></div>
+      </div>
+    <p style="margin:12px 2px 0"><a href="lesson-08.html">Open this lesson as its own page →</a></p>
+    </section>
+    <section class="lesson" id="lesson-09">
+      <div class="lesson-head"><span class="lesson-no">L09</span><h2>Tracking &amp; scene analytics</h2></div>
+      <div class="panel">
+        <h3>Concept — feet points, zones, lines (pure logic)</h3>
+        <figure class="diagram"><svg viewBox="0 0 920 270" role="img" aria-label="Zone intrusion and line crossing geometry">
+          <rect x="40" y="30" width="380" height="200" rx="12" fill="rgba(15,23,42,.8)" stroke="#12506b"/>
+          <polygon points="90,80 370,80 330,200 130,200" fill="rgba(251,113,133,.14)" stroke="#fb7185" stroke-width="2"/>
+          <text x="250" y="70" text-anchor="middle" fill="#fb7185" font-size="13" font-weight="700">DOOR zone · person-only</text>
+          <rect x="180" y="95" width="56" height="85" fill="none" stroke="#34d399" stroke-width="2.5"/>
+          <circle cx="208" cy="180" r="6" fill="#22d3ee"/><text x="220" y="184" fill="#22d3ee" font-size="12">feet inside → intrusion + dwell clock</text>
+          <rect x="60" y="110" width="44" height="60" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="5 4"/>
+          <text x="82" y="100" text-anchor="middle" fill="#94a3b8" font-size="11">car: filtered out</text>
+          <rect x="500" y="30" width="380" height="200" rx="12" fill="rgba(15,23,42,.8)" stroke="#12506b"/>
+          <line x1="690" y1="50" x2="690" y2="210" stroke="#22d3ee" stroke-width="3"/>
+          <text x="690" y="42" text-anchor="middle" fill="#22d3ee" font-size="12" font-weight="700">virtual line</text>
+          <circle cx="610" cy="150" r="7" fill="#fbbf24"/><circle cx="770" cy="150" r="7" fill="#fbbf24"/>
+          <line x1="620" y1="135" x2="750" y2="120" stroke="#fbbf24" stroke-width="2.5" stroke-dasharray="6 4"/>
+          <text x="690" y="180" text-anchor="middle" fill="#fde68a" font-size="12">segment crosses → “forward”</text>
+          <text x="530" y="260" fill="#6f8aa3" font-size="12">reverse trip → “backward” · people counted separately · counters persisted</text>
+        </svg><figcaption>Same geometry in code: ray-casting for zones, orientation signs for line sides — deterministic, no clock, no I/O.</figcaption></figure>
+        <p><code>ZoneMonitor</code> (<code>analytics.py:79</code>) handles intrusion cooldown + once-per-stay dwell; <code>LineMonitor:188</code> remembers previous feet points per track.</p>
+        <div class="why"><b>Why the feet point?</b> ground-plane position is what “entered the area” means — box centers trigger early/late.</div>
+        <p class="exercise"><b>Exercise:</b> a vehicle crosses a person-only zone — trace why no alert fires.</p>
+        <div class="srcmap"><code><b>analytics.py:18</b> point_in_polygon</code><code><b>models.py:29</b> anchor</code></div>
+      </div>
+    <p style="margin:12px 2px 0"><a href="lesson-09.html">Open this lesson as its own page →</a></p>
+    </section>
+
+    <section class="lesson" id="lesson-10">
+      <div class="lesson-head"><span class="lesson-no">L10</span><h2>Database &amp; event management</h2></div>
+      <div class="panel">
+        <h3>Concept — one boring Store class, WAL, hand-rolled migrations</h3>
+        <figure class="diagram"><svg viewBox="0 0 920 250" role="img" aria-label="Database schema">
+          <g font-size="12.5">
+            <rect x="30" y="25" width="250" height="150" rx="10" fill="rgba(14,116,144,.35)" stroke="#0e7490"/>
+            <text x="155" y="50" text-anchor="middle" fill="#ecfeff" font-weight="700" font-size="14">events</text>
+            <text x="45" y="75" fill="#a8c3d9" font-family="monospace">id · type · camera_id</text>
+            <text x="45" y="97" fill="#a8c3d9" font-family="monospace">track_id · message · ts</text>
+            <text x="45" y="119" fill="#a8c3d9" font-family="monospace">severity · details JSON</text>
+            <text x="45" y="141" fill="#22d3ee" font-family="monospace">snapshot_path · face_path</text>
+            <text x="45" y="163" fill="#22d3ee" font-family="monospace">person_label</text>
+            <rect x="330" y="25" width="260" height="95" rx="10" fill="rgba(19,78,74,.35)" stroke="#134e4a"/>
+            <text x="460" y="50" text-anchor="middle" fill="#ccfbf1" font-weight="700" font-size="14">face_evidence</text>
+            <text x="345" y="75" fill="#a8c3d9" font-family="monospace">event_id → events.id</text>
+            <text x="345" y="97" fill="#a8c3d9" font-family="monospace">person_label · embedding BLOB</text>
+            <rect x="330" y="150" width="260" height="70" rx="10" fill="rgba(21,94,117,.35)" stroke="#155e75"/>
+            <text x="460" y="175" text-anchor="middle" fill="#cffafe" font-weight="700" font-size="14">security_configurations</text>
+            <text x="345" y="200" fill="#a8c3d9" font-family="monospace">camera_id PK · zones · lines · updated_at</text>
+            <rect x="640" y="25" width="250" height="95" rx="10" fill="rgba(22,78,99,.35)" stroke="#164e63"/>
+            <text x="765" y="50" text-anchor="middle" fill="#cffafe" font-weight="700" font-size="14">crossing_counters</text>
+            <text x="655" y="75" fill="#a8c3d9" font-family="monospace">camera · line · direction</text>
+            <text x="655" y="97" fill="#a8c3d9" font-family="monospace">class_name · count</text>
+            <rect x="640" y="150" width="250" height="70" rx="10" fill="rgba(30,41,59,.8)" stroke="#334155"/>
+            <text x="765" y="175" text-anchor="middle" fill="#e2e8f0" font-weight="700" font-size="13">indexes ×3 · migrations</text>
+            <text x="765" y="200" text-anchor="middle" fill="#94a3b8" font-size="11">_ensure_column adds columns idempotently</text>
+          </g>
+          <line x1="280" y1="85" x2="328" y2="75" stroke="#22d3ee" stroke-width="2"/>
+          <text x="304" y="68" text-anchor="middle" fill="#22d3ee" font-size="11">1 → many</text>
+        </svg><figcaption>Four tables, all SQL parameterized, WAL mode so camera threads never lock each other out.</figcaption></figure>
+        <p>Retention: face rows/files purge after 30 days (<code>store.py:260</code>); snapshots currently accumulate (documented debt, roadmap).</p>
+        <div class="why"><b>Why one Store class?</b> routes and CV code never see SQL — swapping SQLite→Postgres later touches one file.</div>
+        <p class="exercise"><b>Exercise:</b> build a v1-shaped DB by hand (see <code>test_old_database_is_migrated</code>) and watch it migrate.</p>
+        <div class="srcmap"><code><b>store.py:55</b> _initialize</code><code><b>store.py:338</b> list_events</code></div>
+      </div>
+    <p style="margin:12px 2px 0"><a href="lesson-10.html">Open this lesson as its own page →</a></p>
+    </section>
+
+    <section class="lesson" id="lesson-11">
+      <div class="lesson-head"><span class="lesson-no">L11</span><h2>React &amp; TypeScript frontend</h2></div>
+      <div class="panel">
+        <h3>Concept — one state hub, honest states, polling</h3>
+        <figure class="diagram"><svg viewBox="0 0 920 260" role="img" aria-label="React component tree">
+          <rect x="360" y="15" width="200" height="52" rx="12" fill="#0e7490"/><text x="460" y="47" text-anchor="middle" fill="#ecfeff" font-size="15" font-weight="700">App.tsx · state hub</text>
+          <g stroke="#22d3ee" stroke-width="1.8"><line x1="400" y1="67" x2="120" y2="105"/><line x1="440" y1="67" x2="330" y2="105"/><line x1="480" y1="67" x2="490" y2="105"/><line x1="520" y1="67" x2="650" y2="105"/><line x1="480" y1="67" x2="800" y2="105"/></g>
+          <g font-size="12.5" text-anchor="middle" fill="#cffafe">
+            <rect x="30" y="108" width="180" height="48" rx="9" fill="rgba(21,94,117,.5)" stroke="#155e75"/><text x="120" y="137">CameraRail</text>
+            <rect x="240" y="108" width="180" height="48" rx="9" fill="rgba(21,94,117,.5)" stroke="#155e75"/><text x="330" y="137">KpiStrip</text>
+            <rect x="450" y="108" width="180" height="48" rx="9" fill="rgba(14,116,144,.5)" stroke="#0e7490"/><text x="540" y="137">VideoPanel</text>
+            <rect x="660" y="108" width="230" height="48" rx="9" fill="rgba(21,94,117,.5)" stroke="#155e75"/><text x="775" y="137">StatsCards · EventsList</text>
+            <rect x="140" y="185" width="240" height="48" rx="9" fill="rgba(19,78,74,.5)" stroke="#134e4a"/><text x="260" y="214" fill="#ccfbf1">SecurityEditor</text>
+            <rect x="540" y="185" width="240" height="48" rx="9" fill="rgba(88,28,135,.45)" stroke="#7e22ce"/><text x="660" y="214" fill="#f3e8ff">AssistantChat</text>
+          </g>
+          <text x="460" y="92" text-anchor="middle" fill="#6f8aa3" font-size="12">polls: stats 1s · events/summary/cameras 5s · max 5 events</text>
+        </svg><figcaption>App owns server + draft state; components are presentational. No router, no store library — one screen, justified.</figcaption></figure>
+        <p>Error honesty: loading shows dashes (never fake zeros), errors keep last values with Retry, error toasts persist until dismissed.</p>
+        <div class="why"><b>Why polling?</b> cheap, abortable, self-healing — websockets would add stateful complexity for one operator screen.</div>
+        <p class="exercise"><b>Exercise:</b> rename a field in <code>types.ts</code> — watch strict TS catch the drift at build time.</p>
+        <div class="srcmap"><code><b>App.tsx:51</b> App</code><code><b>api.ts:25</b> fetchJson</code><code><b>VideoPanel.tsx:89</b> keyboard drawing</code></div>
+      </div>
+    <p style="margin:12px 2px 0"><a href="lesson-11.html">Open this lesson as its own page →</a></p>
+    </section>
+
+    <section class="lesson" id="lesson-12">
+      <div class="lesson-head"><span class="lesson-no">L12</span><h2>Frontend/backend integration</h2></div>
+      <div class="panel">
+        <h3>Concept — same-origin always, typed contract</h3>
+        <figure class="diagram"><svg viewBox="0 0 920 230" role="img" aria-label="Integration channels">
+          <rect x="30" y="30" width="240" height="150" rx="12" fill="rgba(14,116,144,.35)" stroke="#0e7490"/>
+          <text x="150" y="62" text-anchor="middle" fill="#ecfeff" font-size="15" font-weight="700">BROWSER</text>
+          <text x="150" y="88" text-anchor="middle" fill="#a8c3d9" font-size="12">React app (dist/)</text>
+          <text x="150" y="110" text-anchor="middle" fill="#a8c3d9" font-size="12">polls REST · MJPEG img</text>
+          <text x="150" y="140" text-anchor="middle" fill="#22d3ee" font-size="12" font-family="monospace">relative URLs only</text>
+          <rect x="340" y="30" width="250" height="150" rx="12" fill="rgba(19,78,74,.35)" stroke="#134e4a"/>
+          <text x="465" y="62" text-anchor="middle" fill="#ccfbf1" font-size="15" font-weight="700">FASTAPI</text>
+          <text x="465" y="88" text-anchor="middle" fill="#a8c3d9" font-size="12">27 routes · validation</text>
+          <text x="465" y="110" text-anchor="middle" fill="#a8c3d9" font-size="12">serves dist/ in prod</text>
+          <text x="465" y="140" text-anchor="middle" fill="#2dd4bf" font-size="12" font-family="monospace">types.ts mirrors models</text>
+          <rect x="660" y="30" width="230" height="150" rx="12" fill="rgba(21,94,117,.35)" stroke="#155e75"/>
+          <text x="775" y="62" text-anchor="middle" fill="#cffafe" font-size="15" font-weight="700">DEV PROXY</text>
+          <text x="775" y="88" text-anchor="middle" fill="#a8c3d9" font-size="12">Vite :5173 → :8000</text>
+          <text x="775" y="110" text-anchor="middle" fill="#a8c3d9" font-size="12">no CORS, ever</text>
+          <text x="775" y="140" text-anchor="middle" fill="#22d3ee" font-size="12" font-family="monospace">vite.config.ts</text>
+          <g stroke="#22d3ee" stroke-width="2"><line x1="270" y1="90" x2="338" y2="90"/><line x1="590" y1="90" x2="658" y2="90"/></g>
+          <text x="460" y="215" text-anchor="middle" fill="#6f8aa3" font-size="12">draw zone → PUT → stored → applied live → next MJPEG frame already shows it</text>
+        </svg><figcaption>One origin in prod, one proxy rule in dev — the contract is enforced by TypeScript on the left and Pydantic on the right.</figcaption></figure>
+        <p>Timeouts: every fetch aborts at 10s (<code>api.ts:25</code>) so a hung backend can't wedge the UI; MJPEG needs no client code beyond <code>&lt;img&gt;</code>.</p>
+        <div class="why"><b>Why same-origin?</b> removes CORS/auth-token plumbing entirely for a trusted-LAN tool.</div>
+        <p class="exercise"><b>Exercise:</b> stop the backend mid-poll — catalogue exactly what the UI shows per panel.</p>
+        <div class="srcmap"><code><b>api.ts:25</b> fetchJson + timeout</code><code><b>vite.config.ts</b> proxy</code></div>
+      </div>
+    <p style="margin:12px 2px 0"><a href="lesson-12.html">Open this lesson as its own page →</a></p>
+    </section>
+    <section class="lesson" id="lesson-13">
+      <div class="lesson-head"><span class="lesson-no">L13</span><h2>AI assistant &amp; Ollama integration</h2></div>
+      <div class="panel">
+        <h3>Concept — the LLM picks, code executes, LLM paraphrases</h3>
+        <figure class="diagram"><svg viewBox="0 0 920 260" role="img" aria-label="Assistant two-phase tool routing">
+          <g font-size="12.5" text-anchor="middle">
+            <rect x="20" y="90" width="150" height="60" rx="10" fill="#0e7490"/><text x="95" y="116" fill="#ecfeff" font-weight="700">question</text><text x="95" y="136" fill="#cffafe">user chat</text>
+            <rect x="200" y="90" width="170" height="60" rx="10" fill="#7e22ce" opacity=".75"/><text x="285" y="116" fill="#f3e8ff" font-weight="700">OLLAMA · phase 1</text><text x="285" y="136" fill="#e9d5ff">“give me JSON”</text>
+            <rect x="400" y="90" width="170" height="60" rx="10" fill="#134e4a"/><text x="485" y="116" fill="#ccfbf1" font-weight="700">{"tool": …}</text><text x="485" y="136" fill="#99f6e4">whitelisted only</text>
+            <rect x="600" y="90" width="170" height="60" rx="10" fill="#155e75"/><text x="685" y="116" fill="#cffafe" font-weight="700">TOOL (fixed code)</text><text x="685" y="136" fill="#cffafe">store read · live stats</text>
+            <rect x="800" y="90" width="110" height="60" rx="10" fill="#7e22ce" opacity=".75"/><text x="855" y="116" fill="#f3e8ff" font-weight="700">phase 2</text><text x="855" y="136" fill="#e9d5ff">answer from facts</text>
+          </g>
+          <g stroke="#22d3ee" stroke-width="2"><line x1="170" y1="120" x2="198" y2="120"/><line x1="370" y1="120" x2="398" y2="120"/><line x1="570" y1="120" x2="598" y2="120"/><line x1="770" y1="120" x2="798" y2="120"/></g>
+          <text x="460" y="60" text-anchor="middle" fill="#fb7185" font-size="13">unknown tool → rejected · bad args → error fact · Ollama down → 503, question restored</text>
+          <text x="460" y="200" text-anchor="middle" fill="#a8c3d9" font-size="12.5">5 tools: recent events · count · one event · summary · camera stats — all read-only, all real DB rows.</text>
+          <text x="460" y="226" text-anchor="middle" fill="#6f8aa3" font-size="12">Sessions live 30 min in memory; the model never sees SQL. Tests fake Ollama with queued JSON replies.</text>
+        </svg><figcaption>Two-phase routing: the model may <i>choose</i>, but only fixed Python <i>executes</i> — hallucinated statistics have nowhere to come from.</figcaption></figure>
+        <p><code>AssistantService.ask</code> (<code>assistant.py:163</code>) parses one JSON reply per phase — tolerating code fences and prose around it.</p>
+        <div class="why"><b>Why not native function-calling?</b> portability across small local models + one auditable execution point.</div>
+        <p class="exercise"><b>Exercise:</b> add a <code>get_people_now</code> tool — count the lines changed on each side.</p>
+        <div class="srcmap"><code><b>assistant.py:120</b> _run_tool</code><code><b>assistant.py:54</b> OllamaClient.chat</code></div>
+      </div>
+    <p style="margin:12px 2px 0"><a href="lesson-13.html">Open this lesson as its own page →</a></p>
+    </section>
+
+    <section class="lesson" id="lesson-14">
+      <div class="lesson-head"><span class="lesson-no">L14</span><h2>Security configuration</h2></div>
+      <div class="panel">
+        <h3>Concept — normalized geometry, immediate persistence, live apply</h3>
+        <figure class="diagram"><svg viewBox="0 0 920 240" role="img" aria-label="Zone drawing to alert trace">
+          <g font-size="12.5" text-anchor="middle">
+            <rect x="10" y="80" width="150" height="64" rx="10" fill="#0e7490"/><text x="85" y="106" fill="#ecfeff" font-weight="700">CLICK video</text><text x="85" y="126" fill="#cffafe">normalized pts</text>
+            <rect x="185" y="80" width="150" height="64" rx="10" fill="#155e75"/><text x="260" y="106" fill="#ecfeff" font-weight="700">DRAFT</text><text x="260" y="126" fill="#cffafe">name + dwell + classes</text>
+            <rect x="360" y="80" width="150" height="64" rx="10" fill="#164e63"/><text x="435" y="106" fill="#ecfeff" font-weight="700">FINISH</text><text x="435" y="126" fill="#cffafe">≥3 pts zone · =2 line</text>
+            <rect x="535" y="80" width="170" height="64" rx="10" fill="#134e4a"/><text x="620" y="106" fill="#ccfbf1" font-weight="700">PUT + APPLY LIVE</text><text x="620" y="126" fill="#99f6e4">stored + pipeline set</text>
+            <rect x="730" y="80" width="180" height="64" rx="10" fill="#881337"/><text x="820" y="106" fill="#ffe4e6" font-weight="700">ALERT + EVIDENCE</text><text x="820" y="126" fill="#fecdd3">snapshot · face · row</text>
+          </g>
+          <g stroke="#22d3ee" stroke-width="2"><line x1="160" y1="112" x2="183" y2="112"/><line x1="335" y1="112" x2="358" y2="112"/><line x1="510" y1="112" x2="533" y2="112"/><line x1="705" y1="112" x2="728" y2="112"/></g>
+          <text x="460" y="45" text-anchor="middle" fill="#a8c3d9" font-size="13">rename &amp; delete &amp; edit-finish save immediately · failure reloads saved config (UI never lies)</text>
+          <text x="460" y="185" text-anchor="middle" fill="#6f8aa3" font-size="12">keyboard: arrows move cursor · Enter adds point · Esc clears — same draft path as the mouse</text>
+          <text x="460" y="210" text-anchor="middle" fill="#6f8aa3" font-size="12">startup lifespan re-applies saved zones/lines to every live pipeline</text>
+        </svg><figcaption>One geometry model (normalized 0..1) flows unchanged: browser click → JSON → SQLite → monitor → drawing in the next MJPEG frame.</figcaption></figure>
+        <p>Delete offers an Undo toast (8s) instead of a confirm dialog; edit-by-redraft keeps the same id on Finish (<code>App.tsx:221</code>).</p>
+        <div class="why"><b>Why persist renames/deletes instantly?</b> the old “remember to click Save” flow silently lost changes on reload — discovered by users, fixed by semantics.</div>
+        <p class="exercise"><b>Exercise:</b> trace a delete: local state → PUT payload → Undo path → failure rollback.</p>
+        <div class="srcmap"><code><b>SecurityEditor.tsx:48</b></code><code><b>api.py:455</b> PUT config</code><code><b>models.py:41</b> Zone</code></div>
+      </div>
+    <p style="margin:12px 2px 0"><a href="lesson-14.html">Open this lesson as its own page →</a></p>
+    </section>
+
+    <section class="lesson" id="lesson-15">
+      <div class="lesson-head"><span class="lesson-no">L15</span><h2>Testing &amp; debugging</h2></div>
+      <div class="panel">
+        <h3>Concept — fake every boundary, prove behavior without hardware</h3>
+        <figure class="diagram"><svg viewBox="0 0 920 260" role="img" aria-label="Test pyramid with counts">
+          <polygon points="460,15 580,85 340,85" fill="rgba(34,211,238,.18)" stroke="#22d3ee" stroke-width="1.5"/>
+          <text x="460" y="58" text-anchor="middle" fill="#eaf6ff" font-size="13" font-weight="700">browser-verified flows</text>
+          <text x="460" y="76" text-anchor="middle" fill="#a8c3d9" font-size="11">draw · rename · undo · modal · chat</text>
+          <rect x="300" y="98" width="320" height="52" rx="8" fill="rgba(21,94,117,.45)" stroke="#155e75"/>
+          <text x="460" y="120" text-anchor="middle" fill="#cffafe" font-size="13" font-weight="700">API tests · 10</text>
+          <text x="460" y="140" text-anchor="middle" fill="#a8c3d9" font-size="11">routes · filters · validation · fakes</text>
+          <rect x="240" y="163" width="440" height="52" rx="8" fill="rgba(19,78,74,.45)" stroke="#134e4a"/>
+          <text x="460" y="185" text-anchor="middle" fill="#ccfbf1" font-size="13" font-weight="700">unit: analytics · pipeline · store · evidence · assistant — 32</text>
+          <text x="460" y="205" text-anchor="middle" fill="#99f6e4" font-size="11">pure logic · tmp SQLite · fake vision/Ollama/face — zero hardware</text>
+          <text x="460" y="245" text-anchor="middle" fill="#6f8aa3" font-size="12">42 backend tests total · strict TS build · ruff — all in CI</text>
+        </svg><figcaption>The pyramid is inverted vs typical web apps: most weight sits in fast, hardware-free unit tests.</figcaption></figure>
+        <p>Debugging rule of thumb, top-down: <code>/status</code> error string → stats/zone_occupancy liveness → event row evidence fields → server log warning. Port conflicts deserve special suspicion (an orphaned old server answers with old behavior).</p>
+        <div class="why"><b>Why fakes everywhere?</b> cameras, weights, and Ollama are the flaky parts — the seams exist precisely so tests never depend on them.</div>
+        <p class="exercise"><b>Exercise:</b> write the failing test for “vehicle must not alert in a person-only zone” first.</p>
+        <div class="srcmap"><code><b>tests/test_analytics.py</b> 11</code><code><b>tests/test_api.py</b> 10</code><code><b>tests/test_store.py</b> 9</code></div>
+      </div>
+    <p style="margin:12px 2px 0"><a href="lesson-15.html">Open this lesson as its own page →</a></p>
+    </section>
+
+    <section class="lesson" id="lesson-16">
+      <div class="lesson-head"><span class="lesson-no">L16</span><h2>Deployment &amp; production</h2></div>
+      <div class="panel">
+        <h3>Concept — three run modes, honest limits</h3>
+        <figure class="diagram"><svg viewBox="0 0 920 240" role="img" aria-label="Deployment options">
+          <rect x="20" y="30" width="280" height="150" rx="14" fill="rgba(14,116,144,.4)" stroke="#0e7490"/><text x="160" y="62" text-anchor="middle" fill="#ecfeff" font-size="15" font-weight="700">./run.sh</text><text x="160" y="86" text-anchor="middle" fill="#cffafe" font-size="12">one command · :8000</text><text x="160" y="110" text-anchor="middle" fill="#a8c3d9" font-size="12">venv + deps + build</text><text x="160" y="132" text-anchor="middle" fill="#a8c3d9" font-size="12">sample video or webhook</text><text x="160" y="162" text-anchor="middle" fill="#22d3ee" font-size="12" font-family="monospace">CCTV2_SOURCE=0</text>
+          <rect x="320" y="30" width="280" height="150" rx="14" fill="rgba(21,94,117,.4)" stroke="#155e75"/><text x="460" y="62" text-anchor="middle" fill="#cffafe" font-size="15" font-weight="700">dev · hot reload</text><text x="460" y="86" text-anchor="middle" fill="#cffafe" font-size="12">backend :8000 + vite :5173</text><text x="460" y="110" text-anchor="middle" fill="#a8c3d9" font-size="12">proxy forwards API calls</text><text x="460" y="132" text-anchor="middle" fill="#a8c3d9" font-size="12">edit → instant refresh</text><text x="460" y="162" text-anchor="middle" fill="#22d3ee" font-size="12" font-family="monospace">npm run dev</text>
+          <rect x="620" y="30" width="280" height="150" rx="14" fill="rgba(19,78,74,.4)" stroke="#134e4a"/><text x="760" y="62" text-anchor="middle" fill="#ccfbf1" font-size="15" font-weight="700">docker compose</text><text x="760" y="86" text-anchor="middle" fill="#ccfbf1" font-size="12">multi-stage · :8000</text><text x="760" y="110" text-anchor="middle" fill="#a8c3d9" font-size="12">node builds → python slim</text><text x="760" y="132" text-anchor="middle" fill="#a8c3d9" font-size="12">volumes: data + weights</text><text x="760" y="162" text-anchor="middle" fill="#2dd4bf" font-size="12" font-family="monospace">docker compose up</text>
+          <text x="460" y="215" text-anchor="middle" fill="#fb7185" font-size="12.5">before exposing beyond your LAN: add auth/TLS (roadmap) — today it trusts the network</text>
+        </svg><figcaption>Same artifact in all three modes: the FastAPI server serving the built frontend. Only the launcher changes.</figcaption></figure>
+        <p>Production checklist lives in the lesson text of <code>docs/learning/lesson-16.md</code> — auth, TLS, snapshot retention, and shared-model inference are the known gaps, recorded honestly in the roadmap.</p>
+        <div class="why"><b>Why one artifact?</b> dev/prod parity — what you test locally is bit-for-bit what Docker serves.</div>
+        <p class="exercise"><b>Exercise:</b> deploy with Docker against a sample file; verify health, UI, and one snapshot.</p>
+        <div class="srcmap"><code><b>run.sh</b></code><code><b>Dockerfile</b></code><code><b>docker-compose.yml</b></code></div>
+      </div>
+    <p style="margin:12px 2px 0"><a href="lesson-16.html">Open this lesson as its own page →</a></p>
+    </section>
+  </main>
+</div>
+
+<script>
+  // Scroll-spy: highlight the sidebar link for the section in view.
+  var links = Array.prototype.slice.call(document.querySelectorAll('.sidebar a'));
+  var byId = {};
+  links.forEach(function (a) { byId[a.getAttribute('href').slice(1)] = a; });
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        links.forEach(function (a) { a.classList.remove('active'); });
+        var link = byId[e.target.id];
+        if (link) link.classList.add('active');
+      }
+    });
+  }, { rootMargin: '-30% 0px -60% 0px' });
+  document.querySelectorAll('section.lesson').forEach(function (s) { spy.observe(s); });
+
+  // Animated counters in the hero chips.
+  document.querySelectorAll('[data-count]').forEach(function (el) {
+    var target = parseInt(el.getAttribute('data-count'), 10);
+    var started = null;
+    function tick(ts) {
+      if (!started) started = ts;
+      var p = Math.min((ts - started) / 900, 1);
+      el.textContent = Math.round(target * p);
+      if (p < 1) requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  });
+</script>
+</body>
+</html>

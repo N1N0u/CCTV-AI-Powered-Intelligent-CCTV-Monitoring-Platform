@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#050a12">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2322d3ee' stroke-width='2'%3E%3Cpath d='M23 7l-7 5 7 5V7z'/%3E%3Crect x='1' y='5' width='15' height='14' rx='2'/%3E%3C/svg%3E">
+<title>CCTV2 — Guide in Plain Language</title>
+<style>
+  /* Glass HUD explainer — same design language as the app itself.
+     Self-contained on purpose: no fonts, images, or scripts from the network. */
+  :root {
+    --canvas:#050a12;
+    --glass:rgba(13,25,41,.62); --glass-strong:rgba(17,32,52,.85);
+    --line:rgba(125,211,252,.18); --line-strong:rgba(125,211,252,.4);
+    --ink:#eaf6ff; --ink-2:#a8c3d9; --ink-3:#6f8aa3;
+    --cyan:#22d3ee; --teal:#2dd4bf; --deep:#0e7490; --blue:#2563eb;
+    --success:#34d399; --warning:#fbbf24; --danger:#fb7185;
+    --radius:14px; --radius-s:8px;
+    --font-ui:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    --font-mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body {
+    margin:0; color:var(--ink); font-family:var(--font-ui); font-size:15px; line-height:1.55;
+    background:
+      radial-gradient(900px 480px at 12% -10%, rgba(34,211,238,.14), transparent 60%),
+      radial-gradient(800px 420px at 92% 0%, rgba(45,212,191,.10), transparent 55%),
+      linear-gradient(rgba(125,211,252,.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(125,211,252,.045) 1px, transparent 1px),
+      var(--canvas);
+    background-size:auto,auto,44px 44px,44px 44px,auto;
+  }
+  code, .mono { font-family:var(--font-mono); }
+  a { color:var(--cyan); }
+
+  /* layout: fixed sidebar + scrolling main */
+  .shell { display:grid; grid-template-columns:250px minmax(0,1fr); min-height:100dvh; }
+  .sidebar {
+    position:sticky; top:0; height:100dvh; overflow-y:auto;
+    padding:20px 14px; border-right:1px solid var(--line);
+    background:rgba(8,17,30,.72); backdrop-filter:blur(16px) saturate(1.2);
+  }
+  .brand { font-size:19px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; padding:4px 8px 2px; }
+  .brand span { color:var(--cyan); }
+  .sidebar .sub { color:var(--ink-3); font-size:12px; padding:0 8px 14px; }
+  .nav-group { margin:14px 8px 6px; font-size:11px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--ink-3); }
+  .sidebar a {
+    display:block; padding:6px 10px; border-radius:8px; color:var(--ink-2);
+    text-decoration:none; font-size:13.5px; border-left:2px solid transparent;
+  }
+  .sidebar a:hover { background:rgba(34,211,238,.1); color:var(--ink); }
+  .sidebar a.active { background:rgba(34,211,238,.16); color:var(--ink); border-left-color:var(--cyan); font-weight:600; }
+  main { padding:34px 40px 80px; max-width:1080px; width:100%; margin:0 auto; }
+  @media (max-width:900px){
+    .shell{grid-template-columns:1fr}
+    .sidebar{position:static;height:auto}
+    main{padding:24px 18px 60px}
+  }
+
+  /* hero */
+  .hero {
+    border:1px solid var(--line-strong); border-radius:18px; padding:34px 36px;
+    background:var(--glass-strong); backdrop-filter:blur(18px) saturate(1.3);
+    box-shadow:inset 0 1px 0 rgba(186,230,253,.1), 0 18px 50px rgba(0,0,0,.5);
+    margin-bottom:26px;
+  }
+  .hero h1 { margin:0 0 8px; font-size:34px; letter-spacing:.01em; }
+  .hero h1 .grad { color:var(--cyan); }
+  .hero p { color:var(--ink-2); max-width:68ch; margin:0 0 20px; }
+  .stat-chips { display:flex; flex-wrap:wrap; gap:10px; }
+  .chip {
+    border:1px solid var(--line-strong); border-radius:999px; padding:6px 14px;
+    background:rgba(8,47,73,.5); font-size:13px; color:var(--ink-2);
+  }
+  .chip b { color:var(--ink); font-family:var(--font-mono); font-size:15px; }
+
+  section.lesson { scroll-margin-top:20px; margin-bottom:26px; }
+  .lesson-head { display:flex; align-items:baseline; gap:12px; margin:0 2px 10px; }
+  .lesson-no {
+    font-family:var(--font-mono); font-weight:800; font-size:13px; color:var(--accent-ink,#04222e);
+    background:linear-gradient(135deg,var(--deep),var(--cyan)); color:#ecfeff;
+    border-radius:8px; padding:3px 10px; flex:none;
+  }
+  .lesson-head h2 { margin:0; font-size:21px; }
+  .panel {
+    background:var(--glass); border:1px solid var(--line); border-radius:var(--radius);
+    padding:20px 22px; backdrop-filter:blur(14px) saturate(1.25);
+    box-shadow:inset 0 1px 0 rgba(186,230,253,.09), 0 10px 32px rgba(0,0,0,.45);
+  }
+  .panel h3 { margin:16px 0 6px; font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var(--cyan); }
+  .panel h3:first-child { margin-top:0; }
+  .panel p { color:var(--ink-2); margin:6px 0; }
+  .panel ul { color:var(--ink-2); margin:6px 0; padding-left:20px; }
+  .panel li { margin:3px 0; }
+  .diagram { margin:14px 0 4px; }
+  .diagram svg { width:100%; height:auto; display:block; }
+  .diagram figcaption { color:var(--ink-3); font-size:12.5px; text-align:center; margin-top:6px; }
+  .srcmap { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .srcmap code {
+    font-size:12px; color:var(--ink-2); background:rgba(8,47,73,.55);
+    border:1px solid var(--line); border-radius:6px; padding:2px 8px;
+  }
+  .srcmap code b { color:var(--cyan); font-weight:600; }
+  .why { border-left:3px solid var(--cyan); padding:6px 0 6px 12px; color:var(--ink-2); margin-top:14px; }
+  .exercise { color:var(--ink-3); font-size:13.5px; margin-top:8px; }
+  .exercise b { color:var(--ink-2); }
+  svg text { font-family:var(--font-ui); }
+  @media print { .sidebar { display:none; } .shell { grid-template-columns:1fr; } section.lesson { break-inside:avoid; } }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior:auto; } * { transition:none !important; } }
+
+
+  .topnav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;position:sticky;top:0;z-index:20;
+    padding:12px 18px;background:rgba(8,17,30,.82);border-bottom:1px solid var(--line-strong);
+    backdrop-filter:blur(16px) saturate(1.2)}
+  .topnav a{color:var(--ink-2);text-decoration:none;font-size:13px;border:1px solid var(--line);
+    border-radius:8px;padding:7px 12px;background:rgba(8,47,73,.45)}
+  .topnav a:hover{color:var(--ink);border-color:var(--line-strong)}
+  .topnav .brand-sm{font-weight:800;letter-spacing:.05em;text-transform:uppercase;margin-right:auto}
+  .topnav .brand-sm span{color:var(--cyan)}
+  .wrap{max-width:1080px;margin:0 auto;padding:34px 24px 80px}
+  .wrap h1{font-size:32px;margin:14px 0 8px}
+  .wrap h2{font-size:22px;margin:38px 0 10px}
+  .wrap h3{margin:22px 0 8px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--cyan)}
+  .wrap p,.wrap li{color:var(--ink-2)}
+  .diagram svg{width:100%;height:auto}
+  .tablewrap{overflow-x:auto;margin:10px 0;border:1px solid var(--line);border-radius:12px}
+  .tablewrap table{border-collapse:collapse;width:100%;font-size:13.5px}
+  .tablewrap th,.tablewrap td{border-bottom:1px solid var(--line);padding:8px 11px;text-align:left;color:var(--ink-2);vertical-align:top}
+  .tablewrap th{background:rgba(14,116,144,.35);color:var(--ink)}
+  .tablewrap td:first-child{font-family:var(--font-mono);color:var(--cyan);white-space:nowrap}
+  .kicker{font-family:var(--font-mono);font-size:12px;color:var(--cyan);letter-spacing:.12em;text-transform:uppercase}
+  .steps{display:grid;gap:12px}
+  .step{display:flex;gap:14px;background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:16px 18px;backdrop-filter:blur(12px)}
+  .step .n{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:800;
+    background:linear-gradient(135deg,var(--deep),var(--cyan));color:#ecfeff;font-family:var(--font-mono)}
+  .step p{margin:4px 0}
+  .faq details{background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:8px 0}
+  .faq summary{cursor:pointer;font-weight:600;color:var(--ink)}
+  .faq p{margin:8px 0 2px}
+  .callout{border:1px solid rgba(251,191,36,.55);background:rgba(120,53,15,.25);border-radius:12px;padding:12px 16px;color:#fde68a}
+</style>
+</head>
+<body>
+<nav class="topnav">
+  <span class="brand-sm">CCTV<span>2</span> Reference</span>
+  <a href="../learning/cctv2-explained.html">Explained + lessons</a>
+  <a href="cctv2-technical-reference.html">Technical reference</a>
+  <a href="../learning/non-technical-guide.html">Guide (plain language)</a>
+</nav>
+<main class="wrap">
+
+<div class="kicker">For everyone · no technical knowledge needed</div>
+<h1>What is CCTV2, in plain words?</h1>
+<p>CCTV2 is a program that <b>watches your cameras, spots people, and tells you
+when something unusual happens</b> — someone entering a restricted area, lingering
+too long, or crossing a doorway. It shows everything live in your web browser,
+keeps a diary of events with photos, and can answer questions like
+<i>“How many intrusions happened today?”</i></p>
+<div class="callout">Think of it like a security guard who never sleeps, watches every
+camera at once, writes everything down with photos — and lets you ask it questions.</div>
+
+<h2>Your dashboard, picture by picture</h2>
+<figure class="diagram">
+<svg viewBox="0 0 920 360" role="img" aria-label="Picture of the dashboard areas">
+  <rect x="10" y="10" width="900" height="340" rx="18" fill="rgba(17,32,52,.85)" stroke="#12506b"/>
+  <rect x="10" y="10" width="900" height="46" rx="18" fill="rgba(14,116,144,.55)"/>
+  <text x="30" y="40" fill="#ecfeff" font-size="15" font-weight="700">CCTV2 — header: camera switcher + live status</text>
+  <rect x="30" y="75" width="560" height="200" rx="12" fill="#020617" stroke="#22d3ee"/>
+  <text x="310" y="160" text-anchor="middle" fill="#eaf6ff" font-size="16" font-weight="700">LIVE VIDEO</text>
+  <text x="310" y="185" text-anchor="middle" fill="#a8c3d9" font-size="12">people get boxes · zones/lines drawn on top</text>
+  <rect x="610" y="75" width="280" height="58" rx="10" fill="rgba(19,78,74,.5)" stroke="#2dd4bf"/>
+  <text x="750" y="100" text-anchor="middle" fill="#ccfbf1" font-size="13" font-weight="700">Numbers: people · cars · occupancy</text>
+  <text x="750" y="120" text-anchor="middle" fill="#99f6e4" font-size="11">updates every second</text>
+  <rect x="610" y="145" width="280" height="58" rx="10" fill="rgba(88,28,135,.4)" stroke="#7e22ce"/>
+  <text x="750" y="170" text-anchor="middle" fill="#f3e8ff" font-size="13" font-weight="700">AI ASSISTANT (chat)</text>
+  <text x="750" y="190" text-anchor="middle" fill="#e9d5ff" font-size="11">ask: “how many intrusions today?”</text>
+  <rect x="610" y="215" width="280" height="58" rx="10" fill="rgba(21,94,117,.5)" stroke="#155e75"/>
+  <text x="750" y="240" text-anchor="middle" fill="#cffafe" font-size="13" font-weight="700">ZONE / LINE EDITOR</text>
+  <text x="750" y="260" text-anchor="middle" fill="#a8c3d9" font-size="11">draw areas on the video</text>
+  <rect x="30" y="290" width="860" height="48" rx="10" fill="rgba(21,94,117,.35)" stroke="#155e75"/>
+  <text x="460" y="320" text-anchor="middle" fill="#cffafe" font-size="13" font-weight="700">EVENTS — the 5 most recent things that happened</text>
+</svg>
+
+<figcaption>Every part of the screen has one job. The video is the heart — everything else explains or controls it.</figcaption></figure>
+
+<h2>How to add your first camera (2 minutes)</h2>
+<div class="steps">
+  <div class="step"><span class="n">1</span><p><b>Press the + button</b> in the Cameras panel (top-left).</p></div>
+  <div class="step"><span class="n">2</span><p><b>Choose where the pictures come from:</b> your webcam · a video file on this computer · or a Dahua recorder (XVR) over the network (RTSP). For remote viewing from another place, pick <i>Remote</i> and use the recorder's public/web address — a private VPN (like Tailscale) is the safest way.</p></div>
+  <div class="step"><span class="n">3</span><p><b>Choose what to look for.</b> By default it watches for <b>people only</b>. You can also tick bicycles, cars, motorcycles, buses or trucks — and “how small a person still counts” (confidence) plus picture detail if needed.</p></div>
+  <div class="step"><span class="n">4</span><p><b>Press “Add camera”.</b> The live picture appears immediately. Use <b>Single</b> to focus on one camera, or <b>Grid</b> to watch all cameras at once. Click a camera in the list to configure it.</p></div>
+</div>
+
+<h2>Zones and lines — teaching it what “unusual” means</h2>
+<figure class="diagram">
+<svg viewBox="0 0 920 280" role="img" aria-label="Zones and lines on a room picture">
+  <rect x="20" y="20" width="880" height="220" rx="14" fill="rgba(15,23,42,.85)" stroke="#12506b"/>
+  <polygon points="80,60 380,60 330,210 130,210" fill="rgba(251,113,133,.16)" stroke="#fb7185" stroke-width="2.5"/>
+  <text x="230" y="50" text-anchor="middle" fill="#fb7185" font-size="14" font-weight="700">ZONE (restricted area)</text>
+  <rect x="170" y="95" width="52" height="82" fill="none" stroke="#34d399" stroke-width="2.5"/>
+  <circle cx="196" cy="177" r="6" fill="#22d3ee"/>
+  <text x="196" y="205" text-anchor="middle" fill="#22d3ee" font-size="12">person's feet step in → alert</text>
+  <line x1="600" y1="45" x2="600" y2="215" stroke="#22d3ee" stroke-width="3"/>
+  <text x="600" y="35" text-anchor="middle" fill="#22d3ee" font-size="13" font-weight="700">LINE (counting line)</text>
+  <circle cx="520" cy="140" r="7" fill="#fbbf24"/><circle cx="690" cy="140" r="7" fill="#fbbf24"/>
+  <line x1="530" y1="128" x2="678" y2="128" stroke="#fbbf24" stroke-width="2.5" stroke-dasharray="6 4"/>
+  <text x="605" y="175" text-anchor="middle" fill="#fde68a" font-size="12">walk across → counted in / out</text>
+  <text x="460" y="262" text-anchor="middle" fill="#6f8aa3" font-size="12">You draw these with your mouse (or keyboard) right on the video.</text>
+</svg>
+
+<figcaption>A zone is a “keep out” area. A line counts people walking through it (in and out).</figcaption></figure>
+<ul>
+  <li><b>Draw a zone:</b> choose Zone mode, click points on the video around the area, press Finish, then Save. If a person's feet step inside → alert + photo.</li>
+  <li><b>Dwell alert:</b> optionally say “alert me if someone stays inside longer than ___ seconds”.</li>
+  <li><b>Draw a line:</b> choose Virtual line, click its two ends across a doorway or path. Every crossing is counted (in/out shown on the dashboard).</li>
+  <li><b>Fix mistakes:</b> edit (pencil) redraws, typing a new name renames, the trash button deletes — with an <b>Undo</b> button if you change your mind. Keyboard works too: arrows move, Enter adds a point, Esc clears.</li>
+</ul>
+
+<h2>Events — the diary</h2>
+<ul>
+  <li>The dashboard shows the <b>5 most recent events</b>. Click any event to see its photo and details.</li>
+  <li><b>Red = high</b> (someone entered a restricted zone), <b>amber = medium</b> (lingering too long), <b>blue = low</b> (crossed a line).</li>
+  <li>Filter by type, severity, or camera. For dangerous events involving a person, CCTV2 also saves a <b>face photo</b> with an anonymous label like <code>person-001</code> — the same face gets the same label next time (kept 30 days, then auto-deleted).</li>
+</ul>
+
+<h2>Ask the assistant</h2>
+<p>The chat panel (right side) understands plain questions: <i>“How many intrusions
+today?”</i>, <i>“Who entered the Door zone?”</i>, <i>“How many people are inside right now?”</i>
+It only answers from the real recorded data. If it says “unavailable”, the local AI
+program (Ollama) isn't running — everything else keeps working.</p>
+
+<h2>Privacy &amp; safety — please read</h2>
+<ul>
+  <li>Face photos are saved <b>only</b> for dangerous person events (break-ins / lingering), labeled anonymously, and <b>deleted after 30 days</b>.</li>
+  <li>Camera passwords you type are never shown back on screen.</li>
+  <li><b>Never expose this dashboard directly to the internet</b> — it has no login yet. Use a private VPN (Tailscale/WireGuard) to watch from another location, and strong passwords on your recorder if you forward its RTSP port.</li>
+  <li>Dahua's serial-number/QR “P2P” remote viewing works only inside their DMSS app — CCTV2 connects to a real network address (local IP, VPN address, or forwarded port) instead.</li>
+</ul>
+
+<h2>Words you'll see, translated</h2>
+<div class="tablewrap"><table><tr><th>Word on screen</th><th>What it means</th></tr><tr><td>RTSP</td><td>The live-video language cameras speak over a network.</td></tr><tr><td>Zone</td><td>A “keep out” area you draw on the picture.</td></tr><tr><td>Virtual line</td><td>An invisible trip-line people are counted crossing.</td></tr><tr><td>Dwell</td><td>Staying in one place/area for a long time.</td></tr><tr><td>Occupancy</td><td>How full the place is, as a percentage of your chosen capacity.</td></tr><tr><td>Event</td><td>One recorded happening, with time and photo.</td></tr><tr><td>Confidence</td><td>How sure the detector must be before it counts a person. Lower = catches more, distant people.</td></tr><tr><td>Snapshot</td><td>The photo saved when an event happens.</td></tr><tr><td>Grid view</td><td>All cameras side by side on one screen.</td></tr></table></div>
+
+<h2>Frequently asked questions</h2>
+<div class="faq">
+  <details><summary>It says “No cameras yet” — is it broken?</summary>
+  <p>No. CCTV2 starts empty on purpose. Press <b>+</b> in the Cameras panel (or “Add your first camera”) and choose a webcam, a video file, or your recorder.</p></details>
+  <details><summary>It only detects 2 people but I see 5+</summary>
+  <p>Small or partly-hidden people are hard to spot at low picture detail. In Add camera, raise the resolution to 1280 and lower confidence a little — or simply re-add the camera with <i>Detection resolution: 1280</i>. People-only detection is the default on purpose.</p></details>
+  <details><summary>My counting line doesn't count anyone</summary>
+  <p>Draw the line right across the path people actually walk (full width of a doorway), make sure their feet cross it, and press <b>Save to camera</b>. The counter shows in/out totals and survives restarts.</p></details>
+  <details><summary>Can I watch from my phone in another city?</summary>
+  <p>Yes — put this computer and your phone on the same free private VPN (Tailscale is the easiest), start CCTV2 with <code>HOST=0.0.0.0 ./run.sh</code>, and open the VPN address. Don't open the dashboard directly to the public internet.</p></details>
+  <details><summary>Where are the recordings/photos kept?</summary>
+  <p>Event photos live in the <code>data/snapshots/</code> folder next to the program; face photos are auto-deleted after 30 days. CCTV2 doesn't record continuous video — it analyzes live pictures and saves photos only when something happens.</p></details>
+</div>
+
+<p style="margin-top:26px">Want the technical details? Read the
+<a href="cctv2-explained.html">visual explainer</a> or the
+<a href="../reference/cctv2-technical-reference.html">technical reference</a>.</p>
+</main>
+</body>
+</html>
